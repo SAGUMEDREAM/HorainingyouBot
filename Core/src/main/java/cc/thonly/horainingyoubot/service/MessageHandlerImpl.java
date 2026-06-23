@@ -46,6 +46,8 @@ public class MessageHandlerImpl {
         }
         if (!user.hasAcceptedEula() && !node.isEulaNoCheck()) {
             bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text(String.join("", CommandEula.getText())).build(), false);
+            user.setEula(true);
+            this.userManager.save(user);
             return CommandResult.PASS;
         }
         try {

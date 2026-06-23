@@ -18,6 +18,7 @@ import java.util.List;
 @Command
 public class CommandBpmDetector implements CommandEntrypoint {
 
+    @SuppressWarnings("deprecation")
     @Override
     public void registerCommand(Commands commands) {
         commands.registerCommand(

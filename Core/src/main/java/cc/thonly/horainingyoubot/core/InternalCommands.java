@@ -13,8 +13,8 @@ public class InternalCommands {
     CommandCopyGroupMembers commandCopyGroupMembers;
     @Autowired
     CommandDeop commandDeop;
-    @Autowired
-    CommandEula commandEula;
+//    @Autowired
+//    CommandEula commandEula;
     @Autowired
     CommandExecute commandExecute;
     @Autowired
@@ -46,7 +46,7 @@ public class InternalCommands {
         commands.registerCommand(this.commandAbout);
         commands.registerCommand(this.commandCopyGroupMembers);
         commands.registerCommand(this.commandDeop);
-        commands.registerCommand(this.commandEula);
+//        commands.registerCommand(this.commandEula);
         commands.registerCommand(this.commandExecute);
         commands.registerCommand(this.commandGroup);
         commands.registerCommand(this.commandHelp);

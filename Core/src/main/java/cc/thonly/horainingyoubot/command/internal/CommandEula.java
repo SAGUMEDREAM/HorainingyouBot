@@ -33,7 +33,7 @@ public class CommandEula implements CommandEntrypoint {
                             if (value) {
                                 if (!user.hasAcceptedEula()) {
                                     user.setEula(true);
-                                    userRepository.save(user);
+                                    this.userRepository.save(user);
                                     bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text("已同意协议哦").build(), false);
                                 } else {
                                     bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text("你已经同意过了哦").build(), false);

@@ -8,8 +8,10 @@ import cc.thonly.horainingyoubot.core.EveryEvents;
 import cc.thonly.horainingyoubot.core.JPlugin;
 import cc.thonly.horainingyoubot.data.db.User;
 import cc.thonly.horainingyoubot.event.internal.EventResult;
+import cc.thonly.horainingyoubot.service.DataManagerImpl;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import cc.thonly.horainingyoubot.util.TxtConfig;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.action.common.ActionData;
 import com.mikuac.shiro.dto.action.response.MsgResp;
@@ -21,6 +23,7 @@ import com.mikuac.shiro.model.ArrayMsg;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executors;
@@ -39,10 +42,16 @@ public class EssentialBot implements JPlugin {
     UserManagerImpl userManager;
 
     @Autowired
+    DataManagerImpl dataManager;
+
+    @Autowired
     BotProperties properties;
+
+    final Path requestBlackListPath = Path.of("./data/request_blacklist_keyword.txt");
 
     @Override
     public void onInitialize() {
+        TxtConfig.createIfNoExist(this.requestBlackListPath);
         this.registerCommands();
         this.registerEvents();
     }
@@ -50,7 +59,6 @@ public class EssentialBot implements JPlugin {
     @Override
     public void registerEvents() {
         EveryEvents.FRIEND_ADD_REQUEST.register(listener -> {
-
             return EventResult.PASS;
         });
         EveryEvents.GROUP_INVITE_REQUEST.register(listener -> {
@@ -61,7 +69,9 @@ public class EssentialBot implements JPlugin {
             String flag = event.getFlag();
             User user = this.userManager.getOrCreate(bot, userId);
             Long botGroupId = this.properties.getBotGroupId();
-            if (botGroupId == -1L) return EventResult.PASS;
+            if (botGroupId == -1L) {
+                return EventResult.PASS;
+            }
             String result = ("用户@%s(%s)试图邀请Bot加入至QQ群%s\n会话ID：%s\n类型：%s\n同意：/group accept %s %s\n拒绝：/group reject %s %s")
                     .formatted(user.getUsername(), userId, groupId,
                             flag,
@@ -81,13 +91,19 @@ public class EssentialBot implements JPlugin {
             if (comment == null) {
                 return EventResult.PASS;
             }
-            if (comment.contains("学习谢谢")
-                    || comment.contains("请同意")
-                    || comment.contains("进群交流")
-                    || comment.contains("谢谢！！！")
-                    || comment.contains("通过一下")
-                    || comment.contains("通过下")
-            ) {
+            comment = comment.trim();
+            final boolean[] contains = {false};
+            String finalComment = comment;
+            TxtConfig.read(this.requestBlackListPath, line -> {
+                line = line.trim();
+                if (line.isEmpty() || finalComment.isEmpty()) {
+                    return;
+                }
+                if (finalComment.contains(line) || line.contains(finalComment)) {
+                    contains[0] = true;
+                }
+            });
+            if (contains[0]) {
                 bot.setGroupAddRequest(event.getFlag(), event.getSubType(), false, "自动处理");
                 return EventResult.PASS;
             }
