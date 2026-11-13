@@ -50,6 +50,9 @@ public class EssentialBot implements BotPlugin {
     @Autowired
     BotProperties properties;
 
+    @Autowired
+    CommandIdiom commandIdiom;
+
     final Path requestBlackListPath = Path.of("./data/request_blacklist_keyword.txt");
 
     @Override
@@ -62,6 +65,15 @@ public class EssentialBot implements BotPlugin {
 
     
     public void registerEvents() {
+        this.context.listen(EveryEvents.RECEIVE_ANY, listener -> {
+            Bot bot = listener.getBot();
+            AnyMessageEvent event = listener.getEvent();
+            if (Objects.equals(event.getUserId(), event.getSelfId())) {
+                return EventResult.PASS;
+            }
+            this.commandIdiom.handleMessage(bot, event);
+            return EventResult.PASS;
+        });
         EveryEvents.GROUP_INVITE_REQUEST.register(listener -> {
             Bot bot = listener.getBot();
             GroupAddRequestEvent event = listener.getEvent();
@@ -230,6 +242,7 @@ public class EssentialBot implements BotPlugin {
         this.commands.registerCommand(context.create(CommandPing.class));
         this.commands.registerCommand(context.create(CommandMCS.class));
         this.commands.registerCommand(context.create(CommandDailyWife.class));
+        this.commands.registerCommand(context.create(CommandIdiom.class));
         this.commands.registerCommand(context.create(CommandGetWife.class));
         this.commands.registerCommand(context.create(CommandWifeGallery.class));
         this.commands.registerCommand(context.create(CommandDivorce.class));

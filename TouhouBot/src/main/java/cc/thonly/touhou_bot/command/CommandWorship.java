@@ -7,6 +7,7 @@ import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.EconomyTransaction;
 import cc.thonly.horainingyoubot.data.db.User;
 import cc.thonly.horainingyoubot.data.task.DailyTask;
+import cc.thonly.horainingyoubot.service.AchievementService;
 import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
@@ -34,6 +35,9 @@ public class CommandWorship implements CommandEntrypoint {
 
     @Autowired
     private DailyTaskService dailyTaskService;
+
+    @Autowired
+    private AchievementService achievementService;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -80,6 +84,7 @@ public class CommandWorship implements CommandEntrypoint {
                                                 streak,
                                                 streakBonus);
                                         this.dailyTaskService.incrementLocked(user, DailyTask.WORSHIP);
+                                        this.achievementService.checkAndUnlock(user);
                                         resultRef.set(worshipResult);
                                         return worshipResult;
                                     },

@@ -96,6 +96,7 @@ public class TouhouBot implements BotPlugin {
         this.commands.registerCommand(context.create(CommandWorship.class));
         this.commands.registerCommand(context.create(CommandCheckFaith.class));
         this.commands.registerCommand(context.create(CommandFortuneCollection.class));
+        this.commands.registerCommand(context.create(CommandTouhouGacha.class));
         this.configureFeatures();
     }
 
@@ -112,6 +113,8 @@ public class TouhouBot implements BotPlugin {
         this.commands.configureRoot("群组搜索", GroupFeature.FUN.key(), 10);
         this.commands.configureRoot("THBWiki维基搜索", GroupFeature.FUN.key(), 5);
         this.commands.configureRoot("lily", GroupFeature.FUN.key(), 10);
+        this.commands.configureRoot("东方抽卡", GroupFeature.FUN.key(), 3);
+        this.commands.configureRoot("东方图鉴", GroupFeature.FUN.key(), 3);
     }
 
     @Override
