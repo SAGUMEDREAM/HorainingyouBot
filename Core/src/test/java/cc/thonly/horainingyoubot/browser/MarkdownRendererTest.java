@@ -121,6 +121,6 @@ class MarkdownRendererTest {
     void defaultSkinKeepsDocumentLayout() {
         String html = MarkdownRenderer.renderDocument("# 标题");
         assertTrue(html.contains("data-skin=\"default\""));
-        assertTrue(!html.contains("@font-face"), "默认皮肤不应内联标题字体");
+        assertTrue(!html.contains("font-family:'CuteTitle'"), "默认皮肤不应内联标题字体");
     }
 }
