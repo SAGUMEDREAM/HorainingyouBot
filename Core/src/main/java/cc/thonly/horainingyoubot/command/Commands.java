@@ -1,5 +1,6 @@
 package cc.thonly.horainingyoubot.command;
 
+import cc.thonly.horainingyoubot.plugin.ResourceOwners;
 import cc.thonly.horainingyoubot.service.GroupManagerImpl;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
@@ -14,65 +15,219 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * 命令注册与解析中心。
+ *
+ * <p>每个根命令都会记录「归属者」（{@code core} 或插件 id）。插件卸载时调用
+ * {@link #unregisterOwner(String)} 即可把该插件注册的所有命令（含别名）一次性移除，
+ * 不会残留半截命令树。</p>
+ */
 @SuppressWarnings("LombokGetterMayBeUsed")
 @Slf4j
 @Component
 public class Commands {
-    private Map<String, CommandNode> root2Node = new LinkedHashMap<>(128);
+
+    private final Map<String, CommandNode> root2Node = new ConcurrentHashMap<>();
+    private final Map<String, String> root2Owner = new ConcurrentHashMap<>();
+    /** 命令表版本号：注册 / 注销 / 清空时递增，供帮助图等缓存失效。 */
+    private final AtomicLong version = new AtomicLong();
+    /** 整体重载期间冻结命令解析，避免与 drops() 竞争。 */
+    private volatile boolean frozen = false;
 
     @Autowired
     UserManagerImpl userManager;
     @Autowired
     GroupManagerImpl groupManager;
 
+    // ------------------------------------------------------------------
+    // 注册 / 注销
+    // ------------------------------------------------------------------
+
     public void registerCommand(CommandNode node) {
         if (!node.isRoot()) {
             log.error("{} is not a root command node", node);
             return;
         }
-        this.root2Node.put(node.getName(), node);
+        String owner = ResourceOwners.current();
+        this.registerRoot(node, owner);
+    }
+
+    private void registerRoot(CommandNode node, String owner) {
+        String name = node.getName();
+        node.setOwner(owner);
+        String previousOwner = this.root2Owner.get(name);
+        if (previousOwner != null && !previousOwner.equals(owner) && this.root2Node.containsKey(name)) {
+            log.warn("命令 /{} 已被 [{}] 注册，现被 [{}] 覆盖", name, previousOwner, owner);
+        }
+        this.root2Node.put(name, node);
+        this.root2Owner.put(name, owner);
         for (String aliasName : node.getAliasNames()) {
             this.root2Node.put(aliasName, node);
+            this.root2Owner.put(aliasName, owner);
         }
+        this.version.incrementAndGet();
     }
 
     public void registerCommand(CommandEntrypoint entrypoint) {
         entrypoint.registerCommand(this);
     }
 
+    /**
+     * 注销某个归属者注册的全部命令。
+     *
+     * @return 被移除的根命令名数量（含别名）
+     */
+    public int unregisterOwner(String owner) {
+        int removed = 0;
+        for (Iterator<Map.Entry<String, String>> it = this.root2Owner.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, String> entry = it.next();
+            if (Objects.equals(entry.getValue(), owner)) {
+                this.root2Node.remove(entry.getKey());
+                it.remove();
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            this.version.incrementAndGet();
+        }
+        return removed;
+    }
+
+    /** 注销单个根命令（含别名）。 */
+    public boolean unregisterCommand(String rootName) {
+        CommandNode node = this.root2Node.remove(rootName);
+        if (node == null) {
+            return false;
+        }
+        this.root2Owner.remove(rootName);
+        for (String aliasName : node.getAliasNames()) {
+            this.root2Node.remove(aliasName);
+            this.root2Owner.remove(aliasName);
+        }
+        this.version.incrementAndGet();
+        return true;
+    }
+
+    /** 该根命令的归属者；不存在时返回 {@code null}。 */
+    @Nullable
+    public String ownerOf(String rootName) {
+        return this.root2Owner.get(rootName);
+    }
+
+    /** 统计某个归属者注册的根命令数量。 */
+    public int countOwner(String owner) {
+        int count = 0;
+        for (String value : this.root2Owner.values()) {
+            if (Objects.equals(value, owner)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** 清空全部命令。 */
     public void drops() {
         this.root2Node.clear();
+        this.root2Owner.clear();
+        this.version.incrementAndGet();
     }
 
+    /**
+     * 给已注册的根命令追加元数据。
+     *
+     * <p>插件可以在完成注册后调用，一次配置功能开关与冷却，无需修改命令实现本身。</p>
+     *
+     * @param rootName        根命令名（主名，不含别名）
+     * @param feature         群级功能 key，{@code null} 表示不限制
+     * @param cooldownSeconds 冷却秒数，0 表示不限制
+     * @return 命令不存在时返回 {@code false}
+     */
+    public boolean configureRoot(String rootName, @Nullable String feature, int cooldownSeconds) {
+        CommandNode node = this.root2Node.get(rootName);
+        if (node == null || !node.isRoot()) {
+            return false;
+        }
+        node.withFeature(feature).withCooldown(cooldownSeconds);
+        return true;
+    }
+
+    /** 命令表版本号，任何注册 / 注销都会变化。 */
+    public long version() {
+        return this.version.get();
+    }
+
+    /** 冻结命令解析（整体重载期间使用）。 */
+    public void freeze() {
+        this.frozen = true;
+    }
+
+    /** 解除冻结。 */
+    public void unfreeze() {
+        this.frozen = false;
+    }
+
+    public boolean isFrozen() {
+        return this.frozen;
+    }
+
+    /** 返回不可变快照，按命令名排序。 */
     public Map<String, CommandNode> getRoot2NodeUnmodified() {
-        return Map.copyOf(this.root2Node);
+        return Collections.unmodifiableMap(this.sortedSnapshot());
     }
 
+    /** 返回当前命令表（只读语义，请勿直接修改）。 */
     public Map<String, CommandNode> getRoot2Node() {
-        return this.root2Node;
+        return this.sortedSnapshot();
     }
 
-    public void modify(Map<String, CommandNode> map) {
-        this.root2Node = map;
+    private Map<String, CommandNode> sortedSnapshot() {
+        Map<String, CommandNode> sorted = new LinkedHashMap<>();
+        this.root2Node.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> sorted.put(entry.getKey(), entry.getValue()));
+        return sorted;
     }
+
+    // ------------------------------------------------------------------
+    // 解析
+    // ------------------------------------------------------------------
 
     @Nullable
     public CommandSession parseForCommand(Bot bot, GroupMessageEvent event) {
+        // 整体重载期间命令表可能正在重建，直接跳过，避免读到半截命令树
+        if (this.frozen) {
+            return null;
+        }
         List<ArrayMsg> arrayMsgs = event.getArrayMsg();
         if (arrayMsgs == null || arrayMsgs.isEmpty()) {
-//            System.out.println("1");
             return null;
         }
         arrayMsgs = normalizeAtBotFirst(bot, arrayMsgs);
-
-        ArrayMsg first = arrayMsgs.getFirst();
-        if (!isText(first)) {
+        // 修复：消息只有一个 @Bot 段时，剥离后会变成空列表，原实现直接 getFirst() 会抛异常
+        if (arrayMsgs.isEmpty()) {
             return null;
         }
 
-        String fullText = getText(first);
-        if (fullText == null || fullText.isBlank()) {
+        // 修复：不再要求文本必须是第一个消息段。回复（reply）消息时首段是 reply，
+        // 原实现会直接返回 null，导致「引用回复 + 命令」全部失效。
+        // 另外跳过空白文本段，找到真正承载命令的那一段。
+        int textIndex = -1;
+        String fullText = null;
+        for (int i = 0; i < arrayMsgs.size(); i++) {
+            if (!isText(arrayMsgs.get(i))) {
+                continue;
+            }
+            String text = getText(arrayMsgs.get(i));
+            if (text != null && !text.isBlank()) {
+                textIndex = i;
+                fullText = text;
+                break;
+            }
+        }
+        if (textIndex < 0 || fullText == null) {
             return null;
         }
 
@@ -95,9 +250,7 @@ public class Commands {
         // 匹配子命令路径
         while (index < tokens.size()) {
             String token = tokens.get(index);
-            CommandNode next = this.findChildByName(current, token);
-//            System.out.println("token: "+token);
-//            System.out.println("res: "+next);
+            CommandNode next = findChildByName(current, token);
             if (next == null) {
                 break;
             }
@@ -116,14 +269,16 @@ public class Commands {
 
         List<ArrayMsg> argStream = new ArrayList<>();
 
-        // ① 文本中剩余token作为参数
+        // ① 命令文本中剩余的 token 作为参数
         for (int i = index; i < tokens.size(); i++) {
             argStream.add(wrapText(tokens.get(i)));
         }
 
-        // ② 后续消息段全部作为参数（图片 / at 等）
-        for (int i = 1; i < arrayMsgs.size(); i++) {
-            argStream.add(arrayMsgs.get(i));
+        // ② 其它消息段全部作为参数（reply / at / 图片等），排除命令所在的文本段
+        for (int i = 0; i < arrayMsgs.size(); i++) {
+            if (i != textIndex) {
+                argStream.add(arrayMsgs.get(i));
+            }
         }
 
         // ==============================
@@ -132,6 +287,30 @@ public class Commands {
 
         Map<String, ArrayMsg> argMap = new LinkedHashMap<>();
         List<String> argNames = current.getArguments();
+
+        // 修复：最后一个参数吸收多余文本，支持「/execute @用户 签到 参数」「/查歌 多词歌名」等
+        int surplusStart = argNames.size() - 1;
+        if (surplusStart >= 0 && argStream.size() > argNames.size()) {
+            boolean surplusAllText = true;
+            for (int i = surplusStart; i < argStream.size(); i++) {
+                if (!isText(argStream.get(i))) {
+                    surplusAllText = false;
+                    break;
+                }
+            }
+            if (surplusAllText) {
+                StringBuilder merged = new StringBuilder();
+                for (int i = surplusStart; i < argStream.size(); i++) {
+                    if (!merged.isEmpty()) {
+                        merged.append(' ');
+                    }
+                    merged.append(getText(argStream.get(i)));
+                }
+                List<ArrayMsg> compact = new ArrayList<>(argStream.subList(0, surplusStart));
+                compact.add(wrapText(merged.toString()));
+                argStream = compact;
+            }
+        }
 
         for (int i = 0; i < argNames.size(); i++) {
             if (i >= argStream.size()) {
@@ -154,7 +333,6 @@ public class Commands {
             }
         }
 
-
         return new CommandSession(current, new CommandArgs(this.userManager, this.groupManager, argMap), event.getRawMessage());
     }
 
@@ -165,11 +343,9 @@ public class Commands {
         }
         ArrayMsg first = arrayMsgs.getFirst();
         if (Objects.equals(first.getType(), MsgTypeEnum.at)) {
-            long target = first.getLongData("qq");
-            if (bot.getSelfId() == target) {
-                List<ArrayMsg> news = new ArrayList<>(arrayMsgs);
-                news.removeFirst();
-                return news;
+            Long target = first.getLongData("qq");
+            if (target != null && bot.getSelfId() == target) {
+                return new ArrayList<>(arrayMsgs.subList(1, arrayMsgs.size()));
             }
         }
         return arrayMsgs;
@@ -188,7 +364,6 @@ public class Commands {
 
         return token;
     }
-
 
     private List<String> splitTokens(String input) {
         List<String> tokens = new ArrayList<>();
@@ -252,10 +427,6 @@ public class Commands {
 
     private CommandNode findChildByName(CommandNode node, String name) {
         for (CommandNode child : node.getChildren()) {
-//            System.out.println("test");
-//            System.out.println("name: " + name);
-//            System.out.println("alias: " + child.getAliasNames());
-//            System.out.println("contains: " + child.getAliasNames().contains(name));
             if (child.getName().equals(name) || child.getAliasNames().contains(name)) {
                 return child;
             }
@@ -277,8 +448,11 @@ public class Commands {
             return "";
         }
         JsonNode data = msg.getData();
+        if (data == null) {
+            return "";
+        }
         JsonNode text = data.get("text");
-        return text.isString() ? text.stringValue() : "";
+        return text != null && text.isString() ? text.stringValue() : "";
     }
 
     private static boolean isText(ArrayMsg msg) {

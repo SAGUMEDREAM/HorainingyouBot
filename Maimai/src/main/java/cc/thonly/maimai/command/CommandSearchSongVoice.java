@@ -85,9 +85,13 @@ public class CommandSearchSongVoice implements CommandEntrypoint {
                                 }
                                 String api = "https://assets2.lxns.net/maimai/music/%s.mp3".formatted(song.id);
                                 byte[] bytes = HTTPReq.downloadFile(api);
+                                if (bytes == null || bytes.length == 0) {
+                                    MsgTool.reply(bot, event, "获取失败");
+                                    return;
+                                }
                                 UUID audioId = this.tempFileController.saveFile(bytes);
                                 try {
-                                    bot.sendMsg(event, ArrayMsgUtils.builder().voice("http://127.0.0.1:9920/api/temp_file/get_voice/%s".formatted(audioId)).build(), false);
+                                    bot.sendMsg(event, ArrayMsgUtils.builder().voice(cc.thonly.horainingyoubot.Constants.SERVER_BASE_URL + "/api/temp_file/get_voice/" + audioId).build(), false);
                                 } catch (Exception e) {
                                     MsgTool.reply(bot, event, "获取失败");
                                     log.error("Error: ", e);

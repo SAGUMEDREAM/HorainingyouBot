@@ -20,3 +20,20 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+tasks.register('pluginJar', Jar) {
+    archiveClassifier = 'plugin'
+    from(sourceSets.main.output) {
+        include 'cc/thonly/touhou_bot/TouhouBot.class'
+        include 'cc/thonly/touhou_bot/command/**'
+    }
+    from(sourceSets.main.output.resourcesDir) {
+        include '**'
+    }
+}
+
+tasks.named('jar') {
+    exclude 'cc/thonly/touhou_bot/TouhouBot.class'
+    exclude 'cc/thonly/touhou_bot/command/**'
+    exclude 'plugin.json'
+}

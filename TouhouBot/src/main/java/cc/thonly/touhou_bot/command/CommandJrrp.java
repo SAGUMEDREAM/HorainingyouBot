@@ -4,11 +4,14 @@ import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
+import cc.thonly.horainingyoubot.data.db.EconomyTransaction;
 import cc.thonly.horainingyoubot.data.db.User;
 import cc.thonly.touhou_bot.TouhouBot;
 import cc.thonly.touhou_bot.view.custom.JRRPView;
 import cc.thonly.touhou_bot.data.TouhouFortuneSlips;
+import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
+import cc.thonly.horainingyoubot.util.TimeUtils;
 import com.google.gson.Gson;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import com.mikuac.shiro.model.ArrayMsg;
@@ -18,14 +21,23 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Command
 public class CommandJrrp implements CommandEntrypoint {
+    private static final int DUPLICATE_REWARD = 30;
+    private static final int COLLECTION_SIZE = 10;
+
     private TouhouFortuneSlips cachedContent = null;
     private final Map<String, List<String>> fortuneMap = new HashMap<>();
     private final Random random = new Random();
     @Autowired
     UserManagerImpl userManager;
+
+    @Autowired
+    EconomyService economyService;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -36,24 +48,58 @@ public class CommandJrrp implements CommandEntrypoint {
                         .withAliasName("今日人品")
                         .withExecutor((bot, event, args) -> {
 
-                            User user = this.userManager.getOrCreate(event);
-                            JRRPView view = user.getView(JRRPView::new);
+                            // 并发修复：判定「今天是否已抽」与写入结果放在同一临界区，
+                            // 否则并发请求会各抽一次、互相覆盖。
+                            AtomicBoolean duplicate = new AtomicBoolean(false);
+                            AtomicReference<String> typeRef = new AtomicReference<>();
 
-                            if (!view.isToday()) {
-                                int value = this.random.nextInt(140) + 1;
-                                String fortune = getLuckMessage(value);
-                                view.setTodayResult(fortune, value);
-                                this.userManager.save(user);
+                            JrrpResult result = this.userManager.updateOrCreateAndGet(
+                                    event,
+                                    user -> {
+                                        JRRPView view = user.getView(JRRPView::new);
+                                        if (!view.isToday()) {
+                                            int value = ThreadLocalRandom.current().nextInt(140) + 1;
+                                            String type = this.typeForLuck(value);
+                                            boolean alreadyCollected = view.isCollected(type);
+                                            view.setTodayResult(type, this.randomOf(type), value);
+                                            duplicate.set(alreadyCollected);
+                                            typeRef.set(type);
+                                        }
+                                        return new JrrpResult(
+                                                view.getValue(),
+                                                view.getFortune(),
+                                                view.getType(),
+                                                view.collectionCount());
+                                    },
+                                    user -> {
+                                        if (duplicate.get()) {
+                                            this.economyService.applyDeltaLocked(
+                                                    user,
+                                                    DUPLICATE_REWARD,
+                                                    EconomyTransaction.TYPE_JRRP,
+                                                    "重复御神签：" + typeRef.get());
+                                        }
+                                    });
+
+                            if (result == null) {
+                                return;
                             }
 
-                            List<ArrayMsg> msg =ArrayMsgUtils.builder()
+                            StringBuilder text = new StringBuilder();
+                            text.append(getTimeMessage())
+                                    .append("\n你今天的运气值是: ").append((int) (result.value() / 1.4))
+                                    .append("\n御神签类型：").append(result.type() == null ? "未知" : result.type())
+                                    .append("\n抽到的御神签是：\n").append(result.fortune());
+                            if (duplicate.get()) {
+                                text.append("\n重复签文，已折算 ").append(DUPLICATE_REWARD).append(" 円");
+                            }
+                            text.append("\n图鉴收集：").append(result.collectionCount())
+                                    .append("/").append(COLLECTION_SIZE);
+
+                            List<ArrayMsg> msg = ArrayMsgUtils.builder()
                                     .reply(event.getMessageId())
-                                    .text(getTimeMessage())
                                     .at(event.getUserId())
-                                    .text("\n" +
-                                            "你今天的运气值是: " + (int)(view.getValue() / 1.4) + "\n" +
-                                            "抽到的御神签是：\n" +
-                                            view.getFortune())
+                                    .text("\n" + text)
                                     .build();
 
                             bot.sendMsg(event, msg, false);
@@ -61,17 +107,21 @@ public class CommandJrrp implements CommandEntrypoint {
         );
     }
 
-    private String getLuckMessage(int luck) {
-        if (luck <= 14) return randomOf("大凶");
-        if (luck <= 28) return randomOf("凶");
-        if (luck <= 42) return randomOf("小凶");
-        if (luck <= 56) return randomOf("空");
-        if (luck <= 70) return randomOf("末吉");
-        if (luck <= 84) return randomOf("吉");
-        if (luck <= 98) return randomOf("小吉");
-        if (luck <= 112) return randomOf("中吉");
-        if (luck <= 126) return randomOf("大吉");
-        return randomOf("纯粹");
+    /** jrrp 结果快照，避免把实体带出写临界区。 */
+    private record JrrpResult(int value, String fortune, String type, int collectionCount) {
+    }
+
+    private String typeForLuck(int luck) {
+        if (luck <= 14) return "大凶";
+        if (luck <= 28) return "凶";
+        if (luck <= 42) return "小凶";
+        if (luck <= 56) return "空";
+        if (luck <= 70) return "末吉";
+        if (luck <= 84) return "吉";
+        if (luck <= 98) return "小吉";
+        if (luck <= 112) return "中吉";
+        if (luck <= 126) return "大吉";
+        return "纯粹";
     }
 
     private String randomOf(String type) {
@@ -81,7 +131,7 @@ public class CommandJrrp implements CommandEntrypoint {
     }
 
     private String getTimeMessage() {
-        int hour = LocalTime.now().getHour();
+        int hour = TimeUtils.now().getHour();
         if (hour >= 6 && hour < 12) return "早上好！";
         if (hour < 14) return "中午好！";
         if (hour < 18) return "下午好！";

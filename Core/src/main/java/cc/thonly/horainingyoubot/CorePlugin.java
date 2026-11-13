@@ -68,10 +68,13 @@ public class CorePlugin extends BotPlugin {
     @Autowired
     MessageFilterImpl messageFilter;
 
+    @Autowired
+    cc.thonly.horainingyoubot.config.BotProperties botProperties;
+
     @Override
     public int onGroupPokeNotice(Bot bot, PokeNoticeEvent event) {
         User user = this.userManager.getOrCreate(event);
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.POKE.post(new PokeEvent(bot, event));
@@ -81,7 +84,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onPrivatePokeNotice(Bot bot, PokeNoticeEvent event) {
         User user = this.userManager.getOrCreate(event);
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.POKE.post(new PokeEvent(bot, event));
@@ -91,7 +94,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onFriendAddRequest(Bot bot, FriendAddRequestEvent event) {
         User user = this.userManager.getOrCreate(event);
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.FRIEND_ADD_REQUEST.post(new ReceiveFriendAddRequestEvent(bot, event));
@@ -101,7 +104,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onGroupAddRequest(Bot bot, GroupAddRequestEvent event) {
         User user = this.userManager.getOrCreate(event);
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         String subType = event.getSubType();
@@ -117,7 +120,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onGroupAdminNotice(Bot bot, GroupAdminNoticeEvent event) {
         User user = this.userManager.getOrCreate(bot, event.getUserId());
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.GROUP_ADMIN_NOTICE.post(new GroupAdminEvent(bot, event));
@@ -127,7 +130,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onGroupIncreaseNotice(Bot bot, GroupIncreaseNoticeEvent event) {
         User user = this.userManager.getOrCreate(bot, event.getUserId());
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.GROUP_MEMBER_JOIN.post(new GroupMemberJoinEvent(bot, event));
@@ -137,7 +140,7 @@ public class CorePlugin extends BotPlugin {
     @Override
     public int onGroupDecreaseNotice(Bot bot, GroupDecreaseNoticeEvent event) {
         User user = this.userManager.getOrCreate(bot, event.getUserId());
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         EveryEvents.GROUP_MEMBER_EXIT.post(new GroupMemberExitEvent(bot, event));
@@ -159,11 +162,11 @@ public class CorePlugin extends BotPlugin {
         if (groupEvent) {
             group = this.groupManager.getOrCreate(event);
 //            System.out.println(group);
-            if (group.getBanned() && !user.hasPermissionLevel(PermissionLevel.MODERATOR)) {
+            if (group.isBanned() && !user.hasPermissionLevel(PermissionLevel.MODERATOR)) {
                 return MESSAGE_BLOCK;
             }
         }
-        if (user.getBanned()) {
+        if (user.isBanned()) {
             return MESSAGE_BLOCK;
         }
         if (event.getUserId() != bot.getSelfId()) {
@@ -220,6 +223,12 @@ public class CorePlugin extends BotPlugin {
     }
 
     private boolean isDevUser(Bot bot, AnyMessageEvent event) {
-        return event.getUserId() == bot.getSelfId() || event.getUserId() == 807131829L || event.getUserId() == 2662728128L;
+        // 修复：原先硬编码了两个 QQ 号，改为读取配置中的 owner，便于部署时修改
+        long userId = event.getUserId();
+        if (userId == bot.getSelfId()) {
+            return true;
+        }
+        Long ownerId = this.botProperties == null ? null : this.botProperties.getOwnerId();
+        return ownerId != null && ownerId != -1L && userId == ownerId;
     }
 }

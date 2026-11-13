@@ -10,7 +10,6 @@ import korlibs.io.net.MimeType
 import korlibs.time.seconds
 import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody
-import sun.security.action.GetPropertyAction.privilegedGetProperty
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -30,7 +29,9 @@ const val availableUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/5
         "Chrome/85.0.4183.83 Safari/537.36"
 val urlRegex = "^[A-Za-z0-9]*://.*$".toRegex()
 val pass = {}
-val tempDir = File(privilegedGetProperty("java.io.tmpdir").replace("\\", "/"))
+// 修复：原先依赖 sun.security.action.GetPropertyAction（JDK 内部 API），
+// 在新版 JDK 上既无法编译也无法通过模块校验，改用标准 API。
+val tempDir = File(System.getProperty("java.io.tmpdir", ".").replace("\\", "/"))
 
 suspend fun getAudioDuration(file: File): Double {
     return file.toVfs().readSoundInfo()?.duration?.seconds ?: 0.0

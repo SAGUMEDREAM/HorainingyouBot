@@ -9,6 +9,7 @@ import cc.thonly.touhou_bot.data.THSearchResult;
 import cc.thonly.touhou_bot.sheet.SheetYears;
 import cc.thonly.touhou_bot.view.kv.THSearchView;
 import cc.thonly.horainingyoubot.repository.JsonDataRepository;
+import cc.thonly.horainingyoubot.service.JsonDataService;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
@@ -31,7 +32,7 @@ public class CommandTHSearch implements CommandEntrypoint {
             .build();
 
     @Autowired
-    JsonDataRepository jsonDataRepository;
+    JsonDataService jsonDataService;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -48,14 +49,10 @@ public class CommandTHSearch implements CommandEntrypoint {
 
                             boolean needSave = false;
 
-                            JsonData jsonData = jsonDataRepository
-                                    .findById(JsonDataRepository.KEY_TH_SEARCHER)
-                                    .orElseGet(() -> {
-                                        JsonData jd = new JsonData();
-                                        jd.setId(JsonDataRepository.KEY_TH_SEARCHER);
-                                        jd.setInternalElement(new JsonObject());
-                                        return jd;
-                                    });
+                            // 读缓存：不加锁，走快照即可
+                            JsonData jsonData = jsonDataService
+                                    .find(JsonDataRepository.KEY_TH_SEARCHER)
+                                    .orElseGet(this::emptyJsonData);
 
                             THSearchView view = jsonData.getView(THSearchView::new);
                             bot.sendMsg(event, "正在搜索中...", false);
@@ -83,9 +80,15 @@ public class CommandTHSearch implements CommandEntrypoint {
                                 needSave = true;
                             }
 
-                            // 保存数据库
+                            // 落库：在写临界区内重新读取后写入，避免并发覆盖
                             if (needSave) {
-                                jsonDataRepository.save(jsonData);
+                                long finalTimestamp = view.getTimestamp();
+                                List<THSearchResult> finalResults = view.getResults();
+                                jsonDataService.update(JsonDataRepository.KEY_TH_SEARCHER, data -> {
+                                    THSearchView fresh = data.getView(THSearchView::new);
+                                    fresh.setTimestamp(finalTimestamp);
+                                    fresh.setResult(finalResults);
+                                });
                             }
 
                             sendSearchResults(bot, event, results, keyword, historyMode);
@@ -93,27 +96,53 @@ public class CommandTHSearch implements CommandEntrypoint {
         );
     }
 
+    private JsonData emptyJsonData() {
+        JsonData data = new JsonData();
+        data.setId(JsonDataRepository.KEY_TH_SEARCHER);
+        data.setInternalElement(new JsonObject());
+        return data;
+    }
+
     private List<THSearchResult> fetchAllResults() {
         long now = System.currentTimeMillis();
-
         List<THSearchResult> all = new ArrayList<>();
 
         for (String url : SheetYears.THONLY_SHEETS_API) {
+            HttpResponse<String> response = null;
+
             try {
+                String cleanUrl = url
+                        .replace("&amp;", "&")
+                        .replace(" ", "%20");
+
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .timeout(Duration.ofSeconds(10))
+                        .uri(URI.create(cleanUrl))
+                        .timeout(Duration.ofSeconds(15))
+                        .header("Accept", "application/json")
+                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36")
                         .GET()
                         .build();
 
-                HttpResponse<String> response =
-                        HTTP.send(request, HttpResponse.BodyHandlers.ofString());
+                response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
 
-                JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+                if (response.statusCode() != 200) {
+                    log.error("THSearch API failed: status={} body={}",
+                            response.statusCode(),
+                            response.body());
+                    continue;
+                }
+
+                String body = response.body();
+                if (body == null || !body.trim().startsWith("{")) {
+                    log.error("Invalid JSON response: {}", body);
+                    continue;
+                }
+
+                JsonObject json = JsonParser.parseString(body).getAsJsonObject();
                 all.addAll(parseApiData(json, now));
 
             } catch (Exception e) {
-                log.error("THSearch API error: ", e);
+                log.error("Error in THSearch API. url={}", url, e);
             }
         }
 
@@ -214,6 +243,7 @@ public class CommandTHSearch implements CommandEntrypoint {
     @SuppressWarnings("deprecation")
     private long parseTime(String time) {
         try {
+            if (time == null || time.isEmpty()) return 0;
             return new Date(time).getTime();
         } catch (Exception e) {
             return 0;

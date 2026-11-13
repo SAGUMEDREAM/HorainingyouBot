@@ -24,21 +24,24 @@ public class CommandEula implements CommandEntrypoint {
                         .bypassEulaCheck()
                         .withArguments("#{accepted-action}")
                         .withExecutor((bot, event, args) -> {
-                            Optional<User> userOptional = this.userManager.getUser(event.getUserId());
-                            if (userOptional.isEmpty()) {
+                            boolean value = args.getBoolean("accepted-action");
+                            if (!value) {
                                 return;
                             }
-                            User user = userOptional.get();
-                            boolean value = args.getBoolean("accepted-action");
-                            if (value) {
-                                if (!user.hasAcceptedEula()) {
-                                    user.setEula(true);
-                                    this.userRepository.save(user);
-                                    bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text("已同意协议哦").build(), false);
-                                } else {
-                                    bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text("你已经同意过了哦").build(), false);
+                            // 并发修复：「是否已同意 → 置为已同意」放进同一临界区，
+                            // 避免并发请求重复提示 / 重复写库
+                            Boolean accepted = this.userManager.updateAndGet(event.getUserId(), user -> {
+                                if (user.hasAcceptedEula()) {
+                                    return Boolean.FALSE;
                                 }
+                                user.setEula(true);
+                                return Boolean.TRUE;
+                            });
+                            if (accepted == null) {
+                                return;
                             }
+                            bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId())
+                                    .text(accepted ? "已同意协议哦" : "你已经同意过了哦").build(), false);
                         })
                         .up()
         );

@@ -20,3 +20,21 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+tasks.register('pluginJar', Jar) {
+    archiveClassifier = 'plugin'
+    from(sourceSets.main.output) {
+        include 'cc/thonly/otomad_helper/OtomadHelper.class'
+        include 'cc/thonly/otomad_helper/command/**'
+    }
+    from(sourceSets.main.output.resourcesDir) {
+        include '**'
+        exclude '**/.idea/**'
+    }
+}
+
+tasks.named('jar') {
+    exclude 'cc/thonly/otomad_helper/OtomadHelper.class'
+    exclude 'cc/thonly/otomad_helper/command/**'
+    exclude 'plugin.json'
+}

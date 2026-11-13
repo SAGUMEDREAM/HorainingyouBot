@@ -10,6 +10,7 @@ import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
 import com.mikuac.shiro.dto.event.message.GroupMessageEvent;
 import com.mikuac.shiro.enums.MsgTypeEnum;
 import com.mikuac.shiro.model.ArrayMsg;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -31,12 +32,12 @@ public class EveryEvents {
 
     public void handleBus(Bot bot, AnyMessageEvent event) {
         List<ArrayMsg> arrayMsg = event.getArrayMsg();
-        if (!arrayMsg.isEmpty()) {
+        if (arrayMsg != null && !arrayMsg.isEmpty()) {
             ArrayMsg first = arrayMsg.getFirst();
             if (Objects.equals(first.getType(), MsgTypeEnum.at)) {
                 JsonNode data = first.getData();
-                String qq = data.get("qq").asString();
-                if (Objects.equals(qq, Constants.CACHED_SELF_ID)) {
+                JsonNode qqNode = data == null ? null : data.get("qq");
+                if (qqNode != null && Objects.equals(qqNode.asString(), Constants.CACHED_SELF_ID)) {
                     EventResult result = AT_BOT.post(new AtBotEvent(bot, event));
                     if (result.is(EventResult.BLOCKING)) {
                         return;
@@ -44,15 +45,29 @@ public class EveryEvents {
                 }
             }
             if (Objects.equals(first.getType(), MsgTypeEnum.reply)) {
-                JsonNode data = first.getData();
-                GroupMessageEvent.GroupSender sender = event.getSender();
-                Long senderId = sender.getUserId();
-                String id = data.get("id").asString();
-                //noinspection WrapperTypeMayBePrimitive
-                Integer ipi = Integer.parseInt(id);
-                RECEIVE_ANY_REPLY.post(new ReceiveAnyReplyEvent(bot, event, ipi.longValue(), senderId));
+                // 修复：消息 id 可能超出 int 范围，原实现 Integer.parseInt 会抛 NumberFormatException
+                Long messageId = parseMessageId(first);
+                if (messageId != null) {
+                    Long senderId = event.getSender() == null ? null : event.getSender().getUserId();
+                    // 高频事件异步派发，避免监听器里的网络 / 图片处理阻塞消息线程
+                    RECEIVE_ANY_REPLY.postAsync(new ReceiveAnyReplyEvent(bot, event, messageId, senderId));
+                }
             }
         }
-        EventResult result = RECEIVE_ANY.post(new ReceiveAnyEvent(bot, event));
+        RECEIVE_ANY.postAsync(new ReceiveAnyEvent(bot, event));
+    }
+
+    @Nullable
+    private static Long parseMessageId(ArrayMsg msg) {
+        JsonNode data = msg.getData();
+        JsonNode idNode = data == null ? null : data.get("id");
+        if (idNode == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(idNode.asString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

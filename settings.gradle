@@ -1,9 +1,11 @@
 rootProject.name = 'HorainingyouBot'
 
 include 'Core'
+include 'Dashboard'
 include 'EssentialBot'
 include 'IntelligenceAgencies'
 include 'App'
+include 'Launcher'
 include 'Maimai'
 include 'OtomadHelper'
 include 'TouhouBot'

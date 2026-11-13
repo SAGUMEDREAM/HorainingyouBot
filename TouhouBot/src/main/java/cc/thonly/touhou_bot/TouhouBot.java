@@ -2,7 +2,9 @@ package cc.thonly.touhou_bot;
 
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.core.EveryEvents;
-import cc.thonly.horainingyoubot.core.JPlugin;
+import cc.thonly.horainingyoubot.data.feature.GroupFeature;
+import cc.thonly.horainingyoubot.plugin.BotPlugin;
+import cc.thonly.horainingyoubot.plugin.PluginContext;
 import cc.thonly.horainingyoubot.event.internal.EventResult;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import cc.thonly.touhou_bot.command.*;
@@ -18,17 +20,17 @@ import java.util.Random;
 
 @Slf4j
 @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-public class TouhouBot implements JPlugin {
+public class TouhouBot implements BotPlugin {
     @Autowired
     Commands commands;
 
     @Override
-    public void onInitialize() {
-        this.registerCommands(this.commands);
+    public void onLoad(PluginContext context) {
+        this.registerCommands(context);
         this.registerEvents();
     }
 
-    @Override
+    
     public void registerEvents() {
         EveryEvents.RECEIVE_ANY.register(listener -> {
             Bot bot = listener.getBot();
@@ -80,40 +82,50 @@ public class TouhouBot implements JPlugin {
         });
     }
 
-    @Autowired
-    CommandJrrp commandJrrp;
-    @Autowired
-    CommandRandomTouhouMusic commandRandomTouhouMusic;
-    @Autowired
-    CommandUploadTHPicture commandUploadTHPicture;
-    @Autowired
-    CommandTHPicture commandTHPicture;
-    @Autowired
-    CommandTHSearch commandTHSearch;
-    @Autowired
-    CommandTHWiki commandTHWiki;
-    @Autowired
-    CommandGroupSearch commandGroupSearch;
-    @Autowired
-    CommandLilySearch commandLilySearch;
-    @Autowired
-    CommandVoice commandVoice;
+    public void registerCommands(PluginContext context) {
+        this.commands.registerCommand(context.create(CommandRandomTouhouMusic.class));
+        this.commands.registerCommand(context.create(CommandUploadTHPicture.class));
+        this.commands.registerCommand(context.create(CommandTHPicture.class));
+        this.commands.registerCommand(context.create(CommandTHSearch.class));
+        this.commands.registerCommand(context.create(CommandGroupSearch.class));
+        this.commands.registerCommand(context.create(CommandTHWiki.class));
+        this.commands.registerCommand(context.create(CommandLilySearch.class));
+        this.commands.registerCommand(context.create(CommandJrrp.class));
+        this.commands.registerCommand(context.create(CommandVoice.class));
+        // 修复：信仰系统两个命令此前从未注册，导致 /参拜神社、/查询信仰 完全不可用
+        this.commands.registerCommand(context.create(CommandWorship.class));
+        this.commands.registerCommand(context.create(CommandCheckFaith.class));
+        this.commands.registerCommand(context.create(CommandFortuneCollection.class));
+        this.configureFeatures();
+    }
 
-    @Override
-    public void registerCommands(Commands commands) {
-        this.commands.registerCommand(this.commandRandomTouhouMusic);
-        this.commands.registerCommand(this.commandUploadTHPicture);
-        this.commands.registerCommand(this.commandTHPicture);
-        this.commands.registerCommand(this.commandTHSearch);
-        this.commands.registerCommand(this.commandGroupSearch);
-        this.commands.registerCommand(this.commandTHWiki);
-        this.commands.registerCommand(this.commandLilySearch);
-        this.commands.registerCommand(this.commandJrrp);
-        this.commands.registerCommand(this.commandVoice);
+    private void configureFeatures() {
+        this.commands.configureRoot("参拜神社", GroupFeature.FAITH.key(), 2);
+        this.commands.configureRoot("查询信仰", GroupFeature.FAITH.key(), 2);
+        this.commands.configureRoot("神签收藏", GroupFeature.FAITH.key(), 3);
+        this.commands.configureRoot("随机东方原曲", GroupFeature.MUSIC.key(), 5);
+        this.commands.configureRoot("说话", GroupFeature.IMAGE.key(), 10);
+        this.commands.configureRoot("随机东方", GroupFeature.IMAGE.key(), 3);
+        this.commands.configureRoot("上传东方图", GroupFeature.IMAGE.key(), 10);
+        this.commands.configureRoot("jrrp", GroupFeature.FUN.key(), 2);
+        this.commands.configureRoot("活动搜索", GroupFeature.FUN.key(), 10);
+        this.commands.configureRoot("群组搜索", GroupFeature.FUN.key(), 10);
+        this.commands.configureRoot("THBWiki维基搜索", GroupFeature.FUN.key(), 5);
+        this.commands.configureRoot("lily", GroupFeature.FUN.key(), 10);
     }
 
     @Override
-    public String getPluginId() {
+    public String getName() {
+        return "东方 Project";
+    }
+
+    @Override
+    public String getDescription() {
+        return "东方相关查询、图片、音乐与 BAKA 互动";
+    }
+
+    @Override
+    public String getId() {
         return "touhou_bot";
     }
 }

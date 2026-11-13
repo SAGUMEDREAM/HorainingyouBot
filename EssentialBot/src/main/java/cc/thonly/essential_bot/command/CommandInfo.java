@@ -7,7 +7,7 @@ import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.User;
-import cc.thonly.essential_bot.view.custom.EcoView;
+import cc.thonly.horainingyoubot.data.view.EcoView;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;

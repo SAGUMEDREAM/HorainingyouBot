@@ -12,8 +12,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.*;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 @Entity
@@ -79,6 +82,24 @@ public class Group {
         return this.permissions.contains(permissionName);
     }
 
+    /** 修复：banned 可能为 null。 */
+    public boolean isBanned() {
+        return Boolean.TRUE.equals(this.banned);
+    }
+
+    /** 判断 Bot 自身在该群是否有管理权限。 */
+    public boolean hasGroupPermission(Bot bot) {
+        if (bot == null) {
+            return false;
+        }
+        ActionData<GroupMemberInfoResp> groupMemberInfo = bot.getGroupMemberInfo(this.groupId, bot.getSelfId(), true);
+        if (groupMemberInfo == null || groupMemberInfo.getData() == null) {
+            return false;
+        }
+        String role = groupMemberInfo.getData().getRole();
+        return role != null && (role.equalsIgnoreCase("admin") || role.equalsIgnoreCase("owner"));
+    }
+
     public boolean hasMember(Bot bot, User user) {
         if (user == null) {
             return false;
@@ -96,53 +117,37 @@ public class Group {
         return false;
     }
 
-    public boolean hasGroupPermission(Bot bot) {
-        ActionData<GroupMemberInfoResp> groupMemberInfo = bot.getGroupMemberInfo(this.groupId, bot.getSelfId(), true);
-        if (groupMemberInfo == null) {
-            return false;
-        }
-        GroupMemberInfoResp data = groupMemberInfo.getData();
-        return data.getRole().equalsIgnoreCase("admin") || data.getRole().equalsIgnoreCase("owner");
-    }
-
     public boolean hasGroupPermission(Bot bot, User user) {
         return this.isAdmin(bot, user) || this.isOwner(bot, user);
     }
 
     public boolean isAdmin(Bot bot, User user) {
-        if (user == null) {
-            return false;
-        }
-        ActionData<GroupMemberInfoResp> groupMemberInfo = bot.getGroupMemberInfo(this.groupId, user.getUserId(), true);
-        if (groupMemberInfo == null) {
-            return false;
-        }
-        GroupMemberInfoResp data = groupMemberInfo.getData();
-        return data.getRole().equalsIgnoreCase("admin");
+        return "admin".equals(this.roleOf(bot, user));
     }
 
     public boolean isOwner(Bot bot, User user) {
-        if (user == null) {
-            return false;
-        }
-        ActionData<GroupMemberInfoResp> groupMemberInfo = bot.getGroupMemberInfo(this.groupId, user.getUserId(), true);
-        if (groupMemberInfo == null) {
-            return false;
-        }
-        GroupMemberInfoResp data = groupMemberInfo.getData();
-        return data.getRole().equalsIgnoreCase("owner");
+        return "owner".equals(this.roleOf(bot, user));
     }
 
     public boolean isMember(Bot bot, User user) {
-        if (user == null) {
-            return false;
+        return "member".equals(this.roleOf(bot, user));
+    }
+
+    /**
+     * 查询成员角色，统一做空值防护。
+     *
+     * @return 小写角色名；查询失败时返回 {@code null}
+     */
+    @Nullable
+    private String roleOf(Bot bot, User user) {
+        if (bot == null || user == null || user.getUserId() == null) {
+            return null;
         }
-        ActionData<GroupMemberInfoResp> groupMemberInfo = bot.getGroupMemberInfo(this.groupId, user.getUserId(), true);
-        if (groupMemberInfo == null) {
-            return false;
+        ActionData<GroupMemberInfoResp> info = bot.getGroupMemberInfo(this.groupId, user.getUserId(), true);
+        if (info == null || info.getData() == null || info.getData().getRole() == null) {
+            return null;
         }
-        GroupMemberInfoResp data = groupMemberInfo.getData();
-        return data.getRole().equalsIgnoreCase("member");
+        return info.getData().getRole().toLowerCase(Locale.ROOT);
     }
 
 }

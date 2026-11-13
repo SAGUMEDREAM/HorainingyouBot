@@ -7,7 +7,7 @@ import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.util.LinkedMessage;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import cc.thonly.maimai.Maimai;
-import cc.thonly.maimai.util.ImageUtils;
+import cc.thonly.horainingyoubot.util.ImageUtils;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
 import com.mikuac.shiro.enums.MsgTypeEnum;

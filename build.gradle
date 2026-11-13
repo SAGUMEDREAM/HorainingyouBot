@@ -9,10 +9,10 @@ group = 'cc.thonly'
 version = '1.0.0-SNAPSHOT'
 description = 'HorainingyouBot'
 
+// 统一使用 release=21 编译（不强制 toolchain，避免在本机 JDK 版本不一致时触发下载/回退）
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 configurations {
@@ -44,6 +44,19 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         it.options.release = 21
+    }
+
+    // Kotlin 的 jvmTarget 必须与 Java 的 release 保持一致，否则 Gradle 会因
+    // "Inconsistent JVM-target compatibility" 直接让 compileKotlin 失败。
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        }
+    }
+
+    // 发行版使用普通 jar（lib/ 与 plugins/），而不是 fat jar
+    tasks.named('jar') {
+        enabled = true
     }
 
     repositories {
@@ -111,8 +124,10 @@ subprojects {
         developmentOnly 'org.springframework.boot:spring-boot-devtools'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-        testImplementation 'org.junit.jupiter:junit-jupiter-api:5.7.1'
-        testImplementation 'org.junit.jupiter:junit-jupiter-engine:5.7.1'
+        // 修复：原先硬编码 junit-jupiter 5.7.1，与 Spring Boot 4 管理的
+        // JUnit Platform 版本不匹配，运行测试会抛
+        // NoSuchMethodError: ReflectionUtils.returnsVoid。改为交给 BOM 统一管理。
+        testImplementation 'org.junit.jupiter:junit-jupiter'
         testImplementation 'org.jetbrains.kotlin:kotlin-test-junit5'
         testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
         testImplementation 'org.springframework.boot:spring-boot-starter-jdbc-test'
@@ -136,6 +151,109 @@ tasks.register("buildProject") {
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+/**
+ * 生产发行目录：
+ *   launcher.jar + lib/ + plugins/ + config/ + data/ + temp/ + logs/
+ *
+ * 运行 `gradlew dist` 生成到 build/dist，`gradlew distZip` 生成 zip。
+ */
+tasks.register("dist", Sync) {
+    group = "build"
+    description = "生成 launcher + lib + plugins 的生产发行目录"
+    dependsOn ":Launcher:jar", ":Core:jar", ":App:jar",
+            ":EssentialBot:jar", ":TouhouBot:jar", ":Maimai:jar",
+            ":OtomadHelper:jar", ":IntelligenceAgencies:jar",
+            ":EssentialBot:pluginJar", ":TouhouBot:pluginJar", ":Maimai:pluginJar",
+            ":OtomadHelper:pluginJar", ":IntelligenceAgencies:pluginJar"
+
+    def distDir = layout.buildDirectory.dir("dist")
+    into(distDir)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    // 重新构建发行目录时保留运行期数据，避免误删数据库、配置与备份
+    preserve {
+        include "bot-data.db"
+        include "bot-data.db-*"
+        include "config/**"
+        include "data/**"
+        include "temp/**"
+        include "logs/**"
+    }
+
+    from(project(":Launcher").tasks.named("jar")) { into "." }
+    from(project(":Core").tasks.named("jar")) { into "lib" }
+    from(project(":App").tasks.named("jar")) { into "lib" }
+    from(project(":App").configurations.runtimeClasspath) {
+        include "*.jar"
+        into "lib"
+    }
+
+    from(project(":EssentialBot").tasks.named("pluginJar")) { into "plugins" }
+    from(project(":TouhouBot").tasks.named("pluginJar")) { into "plugins" }
+    from(project(":Maimai").tasks.named("pluginJar")) { into "plugins" }
+    from(project(":OtomadHelper").tasks.named("pluginJar")) { into "plugins" }
+    from(project(":IntelligenceAgencies").tasks.named("pluginJar")) { into "plugins" }
+
+    doLast {
+        def root = distDir.get().asFile
+        ["config", "data", "temp", "logs", "plugins"].each { new File(root, it).mkdirs() }
+        new File(root, "plugins/README.txt").setText("""插件目录
+
+内置插件 jar 已随发行包放在这里，可直接替换更新。
+第三方插件也可以放入本目录，jar 内必须包含 plugin.json。
+""", "UTF-8")
+
+        new File(root, "start.bat").setText("""@echo off
+chcp 65001 >nul
+setlocal
+cd /d "%~dp0"
+java -Xms512M -Xmx2G -Dfile.encoding=UTF-8 -Djava.awt.headless=true -jar launcher.jar
+pause
+""", "UTF-8")
+
+        new File(root, "start.sh").setText('''#!/bin/sh
+cd "$(dirname "$0")"
+exec java -Xms512M -Xmx2G -Dfile.encoding=UTF-8 -Djava.awt.headless=true -jar launcher.jar
+''', "UTF-8")
+
+        new File(root, "README.txt").setText("""HorainingyouBot 生产发行包
+
+launcher.jar   启动器
+lib/           核心、插件 support jar 与第三方依赖
+plugins/       插件 jar（内置插件 + 第三方插件）
+config/        配置目录（首次启动自动生成 bot.yml、shop.yml、dashboard.yml）
+data/          数据目录
+temp/          临时目录
+logs/          日志目录
+
+运行：
+  Windows: 双击 start.bat，或执行 java -jar launcher.jar
+  Linux:   chmod +x start.sh && ./start.sh
+
+管理面板：
+  地址：http://127.0.0.1:9921/dashboard/
+  首次启动会在控制台打印随机初始密码（仅显示一次），
+  配置见 config/dashboard.yml，密码散列保存在其中。
+  如需远程访问：把 bind-address 改为 0.0.0.0，并配置 allowed-ips 白名单。
+  面板使用独立端口，管理 API 不会暴露在业务端口 9920 上。
+
+注意：
+  config/bot.yml 首次启动会生成模板，请填写实际 QQ 号与 OneBot 地址。
+  plugins/ 中的插件 jar 必须包含 plugin.json。
+  重新执行 gradlew dist 不会删除已有的 config/、data/、logs/ 与数据库文件。
+""", "UTF-8")
+    }
+}
+
+tasks.register("distZip", Zip) {
+    group = "build"
+    description = "打包生产发行目录"
+    dependsOn "dist"
+    from(layout.buildDirectory.dir("dist"))
+    archiveFileName = "HorainingyouBot-${version}.zip"
+    destinationDirectory = layout.buildDirectory
 }
 
 tasks.withType(JavaExec).configureEach {

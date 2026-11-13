@@ -1,18 +1,41 @@
 #file: noinspection SpringBootApplicationYaml
 server:
   port: 9920
+  servlet:
+    session:
+      timeout: 120m
+      cookie:
+        name: HORYB_DASHBOARD
+        http-only: true
+        same-site: strict
 
 spring:
   main:
     allow-circular-references: true
+  servlet:
+    multipart:
+      # 管理面板需要上传插件 jar 与数据库备份
+      max-file-size: 512MB
+      max-request-size: 512MB
   config:
     import:
       - optional:file:./config/bot.yml
   application:
     name: HorainingyouBot
   datasource:
-    url: jdbc:sqlite:bot-data.db?journal_mode=WAL
+    # busy_timeout / synchronous 是「连接级」PRAGMA，必须写进 URL 才会对每条连接生效。
+    # 原实现用 JdbcTemplate 执行一次，只影响了当时借出的那一条连接，其余连接仍然没有超时保护。
+    url: jdbc:sqlite:bot-data.db?journal_mode=WAL&busy_timeout=10000&synchronous=NORMAL
     driver-class-name: org.sqlite.JDBC
+    hikari:
+      pool-name: bot-sqlite
+      # SQLite 同一时刻只允许一个写事务。写操作已在 DatabaseWriter 中串行化，
+      # 这里保留多条连接只是为了并发读（WAL 模式下读不阻塞写）。
+      maximum-pool-size: 8
+      minimum-idle: 2
+      connection-timeout: 10000
+      # 兜底：确保每条连接都带锁等待超时，避免瞬时冲突直接抛 SQLITE_BUSY
+      connection-init-sql: PRAGMA busy_timeout=10000
   jpa:
     database-platform: org.hibernate.community.dialect.SQLiteDialect
     hibernate:
@@ -27,11 +50,14 @@ shiro:
     - cc.thonly.horainingyoubot.CorePlugin
   ws:
     timeout: 10
-    access-token: "88888888"
+    # 安全：不再硬编码 token，可通过环境变量 SHIRO_ACCESS_TOKEN 覆盖
+    access-token: "${SHIRO_ACCESS_TOKEN:88888888}"
     client:
       enable: true
-      url: "ws://127.0.0.1:8996"
+      url: "${SHIRO_WS_URL:ws://127.0.0.1:8996}"
 
 logging:
   pattern:
     console: "%clr(%d{HH:mm:ss}){cyan} %clr(%-5level) %msg%n"
+  level:
+    cc.thonly.horainingyoubot.plugin: INFO

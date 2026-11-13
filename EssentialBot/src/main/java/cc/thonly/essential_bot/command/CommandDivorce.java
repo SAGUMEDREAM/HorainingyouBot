@@ -35,17 +35,13 @@ public class CommandDivorce implements CommandEntrypoint {
                             }
                             User user = this.userManager.getOrCreate(event);
                             User target = targetOptional.get();
-                            WifeData wifeData = this.wifeService.getOrCreate(user);
 
-                            List<Long> wifeList = wifeData.getWifeList();
-
-                            if (!wifeList.contains(target.getUserId())) {
+                            // 并发修复：判断与移除在同一临界区内完成
+                            boolean removed = this.wifeService.removeWife(user, target.getUserId());
+                            if (!removed) {
                                 MsgTool.reply(bot, event, "ta不是你老婆哦！");
                                 return;
                             }
-
-                            wifeList.remove(target.getUserId());
-                            this.wifeService.save(wifeData);
 
                             MsgTool.reply(bot, event, "渣男！你竟敢把ta甩了！");
                         })

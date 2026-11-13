@@ -25,21 +25,24 @@ public class CommandB50 implements CommandEntrypoint {
     public void registerCommand(Commands commands) {
         commands.registerCommand(
                 CommandNode.createRoot("b50")
+                        .withArguments("#{user_id}")
                         .withExecutor((bot, event, args) -> {
-                            Optional<User> userOptional = args.getUser("user_id");
-                            Long userId = null;
-                            if (userOptional.isEmpty()) {
-                                userId = event.getUserId();
-                            } else {
-                                userId = userOptional.get().getUserId();
-                            }
+                            // 修复：此前没有声明参数，@人 永远拿不到，只能查自己
+                            Long userId = args.getUser("user_id")
+                                    .map(User::getUserId)
+                                    .orElseGet(event::getUserId);
                             MsgTool.reply(bot, event, "生成中，请稍后...");
-                            BufferedImage image = DivingFishB50Generator.generate(userId);
                             try {
+                                BufferedImage image = DivingFishB50Generator.generate(userId);
+                                if (image == null) {
+                                    MsgTool.reply(bot, event, "B50 生成失败：没有获取到成绩数据");
+                                    return;
+                                }
                                 byte[] data = Maimai.image2Bytes(image, "png");
                                 MsgTool.reply(bot, event, MsgTool.img(data));
                             } catch (Exception e) {
-                                log.error("Error: ", e);
+                                log.error("B50 生成失败，userId={}", userId, e);
+                                MsgTool.reply(bot, event, "B50 生成失败：" + e.getMessage());
                             }
                         })
                         .up()

@@ -1,43 +1,48 @@
 package cc.thonly.horainingyoubot;
 
-import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.config.BotProperties;
 import cc.thonly.horainingyoubot.controller.TempFileController;
 import cc.thonly.horainingyoubot.core.InternalCommands;
-import cc.thonly.horainingyoubot.core.JPluginLoader;
 import cc.thonly.horainingyoubot.event.internal.EventBusFactory;
-import cc.thonly.horainingyoubot.browser.CSSTools;
+import cc.thonly.horainingyoubot.plugin.PluginManager;
 import cc.thonly.horainingyoubot.service.BotServiceImpl;
 import cc.thonly.horainingyoubot.service.DataManagerImpl;
+import cc.thonly.horainingyoubot.service.UserStatsService;
 import cc.thonly.horainingyoubot.util.DeferTask;
-import com.microsoft.playwright.*;
-import com.mikuac.shiro.common.utils.ArrayMsgUtils;
-import com.vladsch.flexmark.html.HtmlRenderer;
-import com.vladsch.flexmark.parser.Parser;
-import com.vladsch.flexmark.util.ast.Node;
+import cc.thonly.horainingyoubot.util.TimeUtils;
+import com.microsoft.playwright.Playwright;
 import jakarta.annotation.PostConstruct;
 import lombok.SneakyThrows;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
 
+/**
+ * 启动引导：准备运行目录 → 注册内置命令 → 初始化插件系统。
+ *
+ * <p>重复执行 {@link #run(String...)} 等价于「整体重载」：命令表与插件系统会被重建。</p>
+ */
 @Component
 public class StartupRunner implements CommandLineRunner {
+
+    private static final Logger LOG = LoggerFactory.getLogger(StartupRunner.class);
+
     @Autowired
     TempFileController tempFileController;
     @Autowired
     Commands commands;
     @Autowired
-    JPluginLoader jPluginLoader;
+    PluginManager pluginManager;
     @Autowired
     InternalCommands internalCommands;
     @Autowired
@@ -47,129 +52,87 @@ public class StartupRunner implements CommandLineRunner {
     @Autowired
     BotServiceImpl botService;
     @Autowired
+    UserStatsService userStatsService;
+    @Autowired
     JdbcTemplate jdbcTemplate;
+    @Autowired
+    cc.thonly.horainingyoubot.browser.PlaywrightManager playwrightManager;
 
     @PostConstruct
     public void sqliteConfig() {
-        jdbcTemplate.execute("PRAGMA journal_mode=WAL");
-        jdbcTemplate.execute("PRAGMA synchronous=NORMAL");
-        jdbcTemplate.execute("PRAGMA busy_timeout=5000");
+        // journal_mode 是「持久化」设置（写进 db 文件头），只需成功执行一次即可。
+        // 修复：原来的 synchronous / busy_timeout 是连接级 PRAGMA，用 JdbcTemplate
+        // 执行一次只会影响当时借出的那一条连接，其余连接依然没有锁等待保护；
+        // 现已改为写在 spring.datasource.url 里（见 application.yml）。
+        try {
+            this.jdbcTemplate.execute("PRAGMA journal_mode=WAL");
+        } catch (RuntimeException e) {
+            LOG.warn("设置 SQLite journal_mode 失败，将使用默认日志模式：{}", e.getMessage());
+        }
     }
 
     @SneakyThrows
     @Override
-    public void run(String @NonNull ... args) {
+    public synchronized void run(String @NonNull ... args) {
         if (Constants.CACHED_SELF_ID == null || Constants.CACHED_SELF_ID.isEmpty()) {
-            Constants.CACHED_SELF_ID = this.botProperties.getSelfId().toString().toLowerCase().replace("L", "");
+            Constants.CACHED_SELF_ID = String.valueOf(this.botProperties.getSelfId());
         }
-        try (Playwright playwright = Playwright.create()) {
-            playwright.chromium();
-        }
-        List<Path> paths = List.of(
-                Path.of("./assets"),
-                Path.of("./data"),
-                Path.of("./temp")
-        );
-        for (Path path : paths) {
-            if (Files.notExists(path)) {
-                Files.createDirectory(path);
-            }
-        }
+        // 统一时区与文件服务地址，避免各处硬编码 / 依赖服务器默认时区
+        TimeUtils.setZoneId(this.botProperties.getZoneId());
+        Constants.SERVER_BASE_URL = this.botProperties.getBaseUrl();
+
+        this.ensureDirectories();
+        this.warmUpBrowser();
+
         if (!this.dataManager.exists("help.md")) {
             this.dataManager.save("help.md", "".getBytes(StandardCharsets.UTF_8));
         }
-        DeferTask.TASKS.clear();
-        this.tempFileController.clear();
-        EventBusFactory.clear();
-        this.commands.drops();
-        this.internalCommands.accept(this.commands);
-        this.jPluginLoader.unloadPlugins();
-        this.jPluginLoader.loadPlugins();
-        Map<String, CommandNode> root2Node = this.commands.getRoot2Node();
-        Map<String, CommandNode> sortedMap = root2Node.entrySet()
-                .stream()
-                .sorted(Map.Entry.comparingByKey())
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        Map.Entry::getValue,
-                        (oldValue, newValue) -> oldValue,
-                        LinkedHashMap::new
-                ));
-        this.commands.modify(sortedMap);
+
+        // 重载期间冻结命令解析，避免 drops() 与正在处理的消息竞争
+        this.commands.freeze();
+        try {
+            DeferTask.clear();
+            this.tempFileController.clear();
+            EventBusFactory.clear();
+
+            this.commands.drops();
+            this.internalCommands.accept(this.commands);
+            this.pluginManager.initialize();
+        } finally {
+            this.commands.unfreeze();
+        }
+
+        // 异步回填排行榜快照，不阻塞启动
+        this.userStatsService.rebuildAsync();
+
+        LOG.info("启动完成：共注册根命令 {} 条，启用插件 {} 个",
+                this.commands.getRoot2NodeUnmodified().size(), this.pluginManager.countEnabled());
     }
 
-    void test() {
-        CommandNode root = CommandNode.createRoot("user")
-                .addNode("create-value").withArguments("#{a} #{b}")
-                .withExecutor((bot, event, args) -> {
-                    bot.sendMsg(event, "你的输入参数: %s, %s".formatted(args.getString("a"), args.getString("b")), false);
-                }).up();
-        this.commands.registerCommand(root);
+    private void ensureDirectories() throws Exception {
+        for (Path path : List.of(
+                Path.of("./assets"),
+                Path.of("./data"),
+                Path.of("./temp"),
+                Path.of("./config"),
+                PluginManager.PLUGIN_DIR,
+                PluginManager.PLUGIN_DATA_DIR
+        )) {
+            if (Files.notExists(path)) {
+                Files.createDirectories(path);
+            }
+        }
     }
 
-    void test2() {
-        CommandNode root = CommandNode.createRoot("md-test")
-                .addNode("create-from-text")
-                .withArguments("#{text}")
-                .withExecutor((bot, event, args) -> {
-                    String markdownText = args.getString("text");
-                    if (markdownText == null) {
-                        return;
-                    }
-
-                    Parser parser = Parser.builder().build();
-                    HtmlRenderer renderer = HtmlRenderer.builder().build();
-
-                    Node document = parser.parse(markdownText);
-                    String html = renderer.render(document);
-                    String css = CSSTools.tryGetGithubMarkdownCSS();
-                    html = """
-                            <html>
-                            <head>
-                            <style>
-                            body {
-                              margin: 0;
-                              padding: 16px;
-                              display: inline-block;
-                            }
-                            body {
-                              margin: 0;
-                              padding: 24px;
-                              background: white;
-                            }
-                            .markdown-body {
-                            		box-sizing: border-box;
-                            		min-width: 200px;
-                            		max-width: 980px;
-                            		margin: 0 auto;
-                            		padding: 45px;
-                            	}
-                            </style>
-                            <style>
-                            %s
-                            </style>
-                            </head>
-                            <body class="markdown-body">
-                            %s
-                            </body>
-                            </html>
-                            """.formatted(css, html);
-                    byte[] bytes;
-                    try (Playwright playwright = Playwright.create();
-                         Browser browser = playwright.chromium().launch()) {
-
-                        Page page = browser.newPage();
-
-                        page.setContent(html);
-                        page.waitForLoadState();
-                        page.setDefaultTimeout(15_000);
-                        page.setDefaultNavigationTimeout(15_000);
-
-                        bytes = page.locator("body").screenshot(new Locator.ScreenshotOptions().setTimeout(15_000));
-                    }
-                    bot.sendMsg(event, ArrayMsgUtils.builder().text("你的输入参数: %s".formatted(markdownText)).img(bytes).build(), false);
-
-                }).up();
-        this.commands.registerCommand(root);
+    /**
+     * 预热 Chromium：提前把浏览器下载/启动问题暴露在日志里。
+     * 修复：原实现没有 try/catch，浏览器缺失会直接让整个应用启动失败。
+     */
+    private void warmUpBrowser() {
+        try {
+            this.playwrightManager.warmUp();
+        } catch (Throwable e) {
+            LOG.warn("Playwright / Chromium 不可用，依赖截图的功能（markdown 转图等）将无法使用：{}", e.getMessage());
+        }
     }
 }

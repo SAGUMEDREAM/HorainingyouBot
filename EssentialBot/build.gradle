@@ -20,3 +20,22 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+// 可独立部署的插件 jar：只包含插件入口与命令
+tasks.register('pluginJar', Jar) {
+    archiveClassifier = 'plugin'
+    from(sourceSets.main.output) {
+        include 'cc/thonly/essential_bot/EssentialBot.class'
+        include 'cc/thonly/essential_bot/command/**'
+    }
+    from(sourceSets.main.output.resourcesDir) {
+        include '**'
+    }
+}
+
+// lib 中的 support jar：保留 Service / Entity / Repository，供 Spring 与 JPA 扫描
+tasks.named('jar') {
+    exclude 'cc/thonly/essential_bot/EssentialBot.class'
+    exclude 'cc/thonly/essential_bot/command/**'
+    exclude 'plugin.json'
+}

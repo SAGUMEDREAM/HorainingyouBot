@@ -37,7 +37,7 @@ public class CommandVoice implements CommandEntrypoint {
                                 return;
                             }
                             UUID audioId = this.tempFileController.saveFile(bytes);
-                            bot.sendMsg(event, ArrayMsgUtils.builder().voice("http://127.0.0.1:9920/api/temp_file/get_voice/%s".formatted(audioId)).build(), false);
+                            bot.sendMsg(event, ArrayMsgUtils.builder().voice(cc.thonly.horainingyoubot.Constants.SERVER_BASE_URL + "/api/temp_file/get_voice/" + audioId).build(), false);
                         })
                         .up()
         );

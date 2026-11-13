@@ -30,7 +30,8 @@ public class StaticServiceImpl {
     }
 
     public static class Wrapper {
-        private static final Map<Class<?>, Wrapper> OBJECTS = new HashMap<>();
+        // 修复：静态 HashMap 在多线程下 computeIfAbsent 不安全，改用 ConcurrentHashMap
+        private static final Map<Class<?>, Wrapper> OBJECTS = new java.util.concurrent.ConcurrentHashMap<>();
         private final Class<?> parent;
 
         public Wrapper(Class<?> parent) {

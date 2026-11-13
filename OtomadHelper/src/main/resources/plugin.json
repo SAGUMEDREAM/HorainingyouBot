@@ -1,0 +1,10 @@
+{
+  "id": "otomad_helper",
+  "name": "音MAD 助手",
+  "version": "1.0.0",
+  "main": "cc.thonly.otomad_helper.OtomadHelper",
+  "description": "音MAD 制作相关的转换、扒谱与工具链",
+  "authors": ["thonly"],
+  "depends": [],
+  "apiVersion": 1
+}

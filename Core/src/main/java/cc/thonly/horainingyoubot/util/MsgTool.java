@@ -45,7 +45,27 @@ import tools.jackson.databind.JsonNode;
 @SuppressWarnings("JavaExistingMethodCanBeUsed")
 @Slf4j
 public class MsgTool {
+    /**
+     * 是否允许信任所有 TLS 证书。
+     *
+     * <p>安全修复：原实现无条件信任全部证书，存在中间人攻击风险。
+     * 现改为默认使用系统信任库，只有在显式设置
+     * {@code -Dhorainingyoubot.insecure-tls=true} 时才降级为信任所有证书
+     * （用于个别证书链异常的图床）。</p>
+     */
+    private static final boolean INSECURE_TLS =
+            Boolean.parseBoolean(System.getProperty("horainingyoubot.insecure-tls", "false"));
+
+    private static volatile boolean insecureTlsWarned = false;
+
     public static CloseableHttpClient createHttpClient() throws Exception {
+        if (!INSECURE_TLS) {
+            return HttpClients.createSystem();
+        }
+        if (!insecureTlsWarned) {
+            insecureTlsWarned = true;
+            log.warn("已开启 insecure-tls：所有 HTTPS 证书将被无条件信任，存在中间人风险，请仅在必要时使用");
+        }
         TrustStrategy trustAllStrategy = (chain, authType) -> true;
 
         SSLContext sslContext = SSLContextBuilder.create()
@@ -61,59 +81,72 @@ public class MsgTool {
     }
 
     public static byte[] getImageFromUrl(String url) {
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            try {
-
-                URL imageUrl = URI.create(url).toURL();
-
-                BufferedImage image = ImageIO.read(imageUrl);
-
-                if (image != null) {
-                    ImageIO.write(image, "PNG", baos);
-                    baos.flush();
-                    return baos.toByteArray();
-                } else {
-                    throw new IOException("Failed to read image from URL.");
-                }
-            } catch (IOException e) {
-                log.error("Error: ", e);
+        // 修复：ImageIO.read(URL) 没有连接 / 读取超时，坏图床会长期占住线程
+        byte[] raw = HTTPReq.downloadFile(url);
+        if (raw == null || raw.length == 0) {
+            return null;
+        }
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(raw));
+            if (image == null) {
+                log.warn("无法识别的图片内容: {}", url);
                 return null;
             }
+            try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
+                ImageIO.write(image, "PNG", baos);
+                baos.flush();
+                return baos.toByteArray();
+            }
         } catch (IOException e) {
-            log.error("Error: ", e);
+            log.error("图片转换失败: {}", url, e);
             return null;
         }
     }
 
+    /**
+     * 取被回复的消息 id。
+     *
+     * <p>修复：原实现未判空直接 {@code getFirst()}，空消息段会抛
+     * {@code NoSuchElementException}；并且重复判断了一次类型。</p>
+     */
     public static Integer getReplyMessageId(Bot bot, AnyMessageEvent event) {
-        List<ArrayMsg> arrayMsg = event.getArrayMsg();
-        ArrayMsg first = arrayMsg.getFirst();
-        if (!Objects.equals(first.getType(), MsgTypeEnum.reply)) {
-            return null;
-        }
-        JsonNode data = first.getData();
-        if (!Objects.equals(first.getType(), MsgTypeEnum.reply)) {
-            return null;
-        }
-        String messageIdStr = data.get("id").asString();
-        return Integer.parseInt(messageIdStr);
+        Long id = replyMessageIdOrNull(event);
+        return id == null ? null : id.intValue();
     }
 
     public static Long getReplyTarget(Bot bot, AnyMessageEvent event) {
+        Long messageId = replyMessageIdOrNull(event);
+        if (messageId == null) {
+            return null;
+        }
+        ActionData<MsgResp> msg = bot.getMsg(messageId.intValue());
+        if (msg == null || msg.getData() == null) {
+            return null;
+        }
+        return msg.getData().getUserId();
+    }
+
+    /** 提取回复段中的消息 id；不是回复消息时返回 {@code null}。 */
+    public static Long replyMessageIdOrNull(AnyMessageEvent event) {
         List<ArrayMsg> arrayMsg = event.getArrayMsg();
+        if (arrayMsg == null || arrayMsg.isEmpty()) {
+            return null;
+        }
         ArrayMsg first = arrayMsg.getFirst();
         if (!Objects.equals(first.getType(), MsgTypeEnum.reply)) {
             return null;
         }
         JsonNode data = first.getData();
-        if (!Objects.equals(first.getType(), MsgTypeEnum.reply)) {
+        JsonNode idNode = data == null ? null : data.get("id");
+        if (idNode == null) {
             return null;
         }
-        String messageIdStr = data.get("id").asString();
-        int messageId = Integer.parseInt(messageIdStr);
-        ActionData<MsgResp> msg = bot.getMsg(messageId);
-        MsgResp msgRespData = msg.getData();
-        return msgRespData.getUserId();
+        try {
+            return Long.parseLong(idNode.asString().trim());
+        } catch (NumberFormatException e) {
+            log.warn("无法解析回复消息 id: {}", idNode.asString());
+            return null;
+        }
     }
 
     public static boolean isReply(AnyMessageEvent event) {
@@ -174,6 +207,12 @@ public class MsgTool {
     static byte[] _img2Byte(String url) {
         try (CloseableHttpClient httpClient = createHttpClient()) {
             HttpGet request = new HttpGet(url);
+            // 修复：补上连接 / 读取超时，避免图片源无响应时线程被永久占用
+            request.setConfig(org.apache.http.client.config.RequestConfig.custom()
+                    .setConnectTimeout(10_000)
+                    .setConnectionRequestTimeout(10_000)
+                    .setSocketTimeout(20_000)
+                    .build());
 
             try (CloseableHttpResponse response = httpClient.execute(request)) {
                 if (response.getStatusLine().getStatusCode() != 200) {
@@ -217,7 +256,10 @@ public class MsgTool {
     public static ArrayMsg voice(byte[] bytes) {
         TempFileController bean = SpringContextHolder.getBean(TempFileController.class);
         UUID audioId = bean.saveFile(bytes);
-        return ArrayMsgUtils.builder().voice("http://127.0.0.1:9920/api/temp_file/get_voice/%s".formatted(audioId)).build().getFirst();
+        return ArrayMsgUtils.builder()
+                .voice(cc.thonly.horainingyoubot.Constants.SERVER_BASE_URL
+                        + "/api/temp_file/get_voice/" + audioId)
+                .build().getFirst();
     }
 
     public static ArrayMsg at(Long userId) {

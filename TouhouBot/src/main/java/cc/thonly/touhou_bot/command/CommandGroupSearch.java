@@ -8,6 +8,7 @@ import cc.thonly.horainingyoubot.data.db.JsonData;
 import cc.thonly.touhou_bot.data.GroupSearchCache;
 import cc.thonly.touhou_bot.view.kv.GroupSearchView;
 import cc.thonly.horainingyoubot.repository.JsonDataRepository;
+import cc.thonly.horainingyoubot.service.JsonDataService;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -49,7 +50,7 @@ public class CommandGroupSearch implements CommandEntrypoint {
             Pattern.compile("\\[\\[.*?\\]\\]");
 
     @Autowired
-    JsonDataRepository jsonDataRepository;
+    JsonDataService jsonDataService;
 
     private static final long CACHE_DURATION = 12L * 60 * 60 * 1000 * 14;
 
@@ -67,14 +68,9 @@ public class CommandGroupSearch implements CommandEntrypoint {
 
                             bot.sendMsg(event, "正在搜索中...", false);
 
-                            JsonData jsonData = jsonDataRepository
-                                    .findById(JsonDataRepository.KEY_TH_GROUP)
-                                    .orElseGet(() -> {
-                                        JsonData jd = new JsonData();
-                                        jd.setId(JsonDataRepository.KEY_TH_GROUP);
-                                        jd.setInternalElement(new JsonObject());
-                                        return jd;
-                                    });
+                            JsonData jsonData = jsonDataService
+                                    .find(JsonDataRepository.KEY_TH_GROUP)
+                                    .orElseGet(this::emptyJsonData);
 
                             GroupSearchView view = jsonData.getView(GroupSearchView::new);
 
@@ -87,12 +83,25 @@ public class CommandGroupSearch implements CommandEntrypoint {
                                 data = fetchGroups();
                                 view.setData(data);
                                 view.setTimestamp(now);
-                                jsonDataRepository.save(jsonData);
+                                // 落库：写临界区内重新读取，避免并发覆盖
+                                List<GroupSearchCache.Item> finalData = data;
+                                jsonDataService.update(JsonDataRepository.KEY_TH_GROUP, fresh -> {
+                                    GroupSearchView freshView = fresh.getView(GroupSearchView::new);
+                                    freshView.setData(finalData);
+                                    freshView.setTimestamp(now);
+                                });
                             }
 
                             sendResults(bot, event, data, keyword);
                         })
         );
+    }
+
+    private JsonData emptyJsonData() {
+        JsonData data = new JsonData();
+        data.setId(JsonDataRepository.KEY_TH_GROUP);
+        data.setInternalElement(new JsonObject());
+        return data;
     }
 
     private void sendResults(Bot bot,

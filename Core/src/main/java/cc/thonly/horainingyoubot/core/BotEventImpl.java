@@ -2,6 +2,7 @@ package cc.thonly.horainingyoubot.core;
 
 import cc.thonly.horainingyoubot.config.BotProperties;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import cc.thonly.horainingyoubot.util.TimeUtils;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.core.CoreEvent;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +26,7 @@ public class BotEventImpl extends CoreEvent {
     @Override
     public void online(Bot bot) {
         super.online(bot);
-        String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+        String time = TimeUtils.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
         log.info("链接的机器人ID：{} -- 链接时间：{}", bot.getSelfId(), time);
         Long botGroupId = this.botProperties.getBotGroupId();
         if (!Objects.equals(botGroupId,-1L)) {
@@ -36,7 +37,9 @@ public class BotEventImpl extends CoreEvent {
     @Override
     public void offline(long account) {
         try {
-            this.session.close();
+            if (this.session != null) {
+                this.session.close();
+            }
         } catch (IOException e) {
             log.warn("机器人离线", e);
         }

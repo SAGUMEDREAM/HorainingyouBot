@@ -5,8 +5,10 @@ import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.essential_bot.command.CommandInfo;
 import cc.thonly.horainingyoubot.config.BotProperties;
 import cc.thonly.horainingyoubot.core.EveryEvents;
-import cc.thonly.horainingyoubot.core.JPlugin;
+import cc.thonly.horainingyoubot.plugin.BotPlugin;
+import cc.thonly.horainingyoubot.plugin.PluginContext;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.feature.GroupFeature;
 import cc.thonly.horainingyoubot.event.internal.EventResult;
 import cc.thonly.horainingyoubot.service.DataManagerImpl;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
@@ -32,8 +34,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-public class EssentialBot implements JPlugin {
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+public class EssentialBot implements BotPlugin {
+    /** 插件上下文，由框架注入；用它提交的定时任务会在插件卸载时自动取消。 */
+    private PluginContext context;
 
     @Autowired
     Commands commands;
@@ -50,17 +53,15 @@ public class EssentialBot implements JPlugin {
     final Path requestBlackListPath = Path.of("./data/request_blacklist_keyword.txt");
 
     @Override
-    public void onInitialize() {
+    public void onLoad(PluginContext context) {
+        this.context = context;
         TxtConfig.createIfNoExist(this.requestBlackListPath);
-        this.registerCommands();
+        this.registerCommands(context);
         this.registerEvents();
     }
 
-    @Override
+    
     public void registerEvents() {
-        EveryEvents.FRIEND_ADD_REQUEST.register(listener -> {
-            return EventResult.PASS;
-        });
         EveryEvents.GROUP_INVITE_REQUEST.register(listener -> {
             Bot bot = listener.getBot();
             GroupAddRequestEvent event = listener.getEvent();
@@ -140,25 +141,34 @@ public class EssentialBot implements JPlugin {
                 bot.sendGroupMsg(event.getGroupId(), "喂!(#`O′) 戳我干什么!!", false);
             }
             pokeLock.set(true);
-            this.scheduler.schedule(() -> {
-                pokeLock.set(false);
-            }, 30, TimeUnit.SECONDS);
+            this.context.schedule(() -> pokeLock.set(false), 30, TimeUnit.SECONDS);
             return EventResult.PASS;
         });
         EveryEvents.RECEIVE_ANY_REPLY.register(listener -> {
             Bot bot = listener.getBot();
             AnyMessageEvent event = listener.getEvent();
             List<ArrayMsg> arrayMsg = event.getArrayMsg();
+            if (arrayMsg == null || arrayMsg.isEmpty()) {
+                return EventResult.PASS;
+            }
             ArrayMsg first = arrayMsg.getFirst();
-            JsonNode data = first.getData();
             if (!Objects.equals(first.getType(), MsgTypeEnum.reply)) {
                 return EventResult.PASS;
             }
-            String messageIdStr = data.get("id").asString();
-            int messageId = Integer.parseInt(messageIdStr);
+            // 修复：原实现 Integer.parseInt 消息 id，长 id 会抛 NumberFormatException；
+            // 同时补上 msg / data 的空值保护。
+            Long replyMessageId = MsgTool.replyMessageIdOrNull(event);
+            if (replyMessageId == null
+                    || replyMessageId > Integer.MAX_VALUE
+                    || replyMessageId < Integer.MIN_VALUE) {
+                return EventResult.PASS;
+            }
+            int messageId = replyMessageId.intValue();
             ActionData<MsgResp> msg = bot.getMsg(messageId);
-            MsgResp msgRespData = msg.getData();
-            Long userId = msgRespData.getUserId();
+            if (msg == null || msg.getData() == null) {
+                return EventResult.PASS;
+            }
+            Long userId = msg.getData().getUserId();
             if (!Objects.equals(userId, bot.getSelfId())) {
                 return EventResult.PASS;
             }
@@ -183,8 +193,9 @@ public class EssentialBot implements JPlugin {
             if (!arrayMsgList.isEmpty()) {
                 ArrayMsg first = arrayMsgList.getFirst();
                 if (MsgTypeEnum.text == first.getType()) {
-                    JsonNode textNode = first.getData().get("text");
-                    if (textNode.isString() &&
+                    JsonNode data = first.getData();
+                    JsonNode textNode = data == null ? null : data.get("text");
+                    if (textNode != null && textNode.isString() &&
                             textNode.asString().toLowerCase().startsWith("owlpenguinparrot")) {
                         bot.sendMsg(event, "干什么", false);
                     }
@@ -194,87 +205,79 @@ public class EssentialBot implements JPlugin {
         });
     }
 
-    @Autowired
-    CommandLeaveMessage commandLeaveMessage;
-    @Autowired
-    CommandSign commandSign;
-    @Autowired
-    CommandInfo commandInfo;
-    @Autowired
-    CommandRandomAnime commandRandomAnime;
-    @Autowired
-    CommandRandomMember commandRandomMember;
-    @Autowired
-    CommandRandomNumber commandRandomNumber;
-    @Autowired
-    CommandRandomUUID commandRandomUUID;
-    @Autowired
-    CommandHuoZi commandHuozi;
-    @Autowired
-    CommandChoice commandChoice;
-    @Autowired
-    CommandFaBing commandFaBing;
-    @Autowired
-    CommandCrazyThursday commandCrazyThursday;
-    @Autowired
-    CommandBaiduImage commandBaiduImage;
-    @Autowired
-    CommandHomo commandHomo;
-    @Autowired
-    Command5k command5k;
-    @Autowired
-    CommandBa commandBa;
-    @Autowired
-    CommandXibao commandXibao;
-    @Autowired
-    CommandBeibao commandBeibao;
-    @Autowired
-    CommandAbbreviation commandAbbreviation;
-    @Autowired
-    CommandMarkdown commandMarkdown;
-    @Autowired
-    CommandPing commandPing;
-    @Autowired
-    CommandMCS commandMCS;
-    @Autowired
-    CommandDailyWife commandDailyWife;
-    @Autowired
-    CommandGetWife commandGetWife;
-    @Autowired
-    CommandDivorce commandDivorce;
-    @Autowired
-    CommandCloudMusic commandCloudMusic;
+    private void registerCommands(PluginContext context) {
+        this.commands.registerCommand(context.create(CommandLeaveMessage.class));
+        this.commands.registerCommand(context.create(CommandSign.class));
+        this.commands.registerCommand(context.create(CommandSignCalendar.class));
+        this.commands.registerCommand(context.create(CommandMakeupSign.class));
+        this.commands.registerCommand(context.create(CommandInfo.class));
+        this.commands.registerCommand(context.create(CommandRandomAnime.class));
+        this.commands.registerCommand(context.create(CommandRandomMember.class));
+        this.commands.registerCommand(context.create(CommandRandomNumber.class));
+        this.commands.registerCommand(context.create(CommandRandomUUID.class));
+        this.commands.registerCommand(context.create(CommandHuoZi.class));
+        this.commands.registerCommand(context.create(CommandChoice.class));
+        this.commands.registerCommand(context.create(CommandFaBing.class));
+        this.commands.registerCommand(context.create(CommandCrazyThursday.class));
+        this.commands.registerCommand(context.create(CommandBaiduImage.class));
+        this.commands.registerCommand(context.create(CommandHomo.class));
+        this.commands.registerCommand(context.create(Command5k.class));
+        this.commands.registerCommand(context.create(CommandBa.class));
+        this.commands.registerCommand(context.create(CommandXibao.class));
+        this.commands.registerCommand(context.create(CommandBeibao.class));
+        this.commands.registerCommand(context.create(CommandAbbreviation.class));
+        this.commands.registerCommand(context.create(CommandMarkdown.class));
+        this.commands.registerCommand(context.create(CommandPing.class));
+        this.commands.registerCommand(context.create(CommandMCS.class));
+        this.commands.registerCommand(context.create(CommandDailyWife.class));
+        this.commands.registerCommand(context.create(CommandGetWife.class));
+        this.commands.registerCommand(context.create(CommandWifeGallery.class));
+        this.commands.registerCommand(context.create(CommandDivorce.class));
+        this.commands.registerCommand(context.create(CommandCloudMusic.class));
+        this.configureFeatures();
+    }
 
-    private void registerCommands() {
-        this.commands.registerCommand(this.commandLeaveMessage);
-        this.commands.registerCommand(this.commandSign);
-        this.commands.registerCommand(this.commandInfo);
-        this.commands.registerCommand(this.commandRandomAnime);
-        this.commands.registerCommand(this.commandRandomMember);
-        this.commands.registerCommand(this.commandRandomNumber);
-        this.commands.registerCommand(this.commandRandomUUID);
-        this.commands.registerCommand(this.commandHuozi);
-        this.commands.registerCommand(this.commandChoice);
-        this.commands.registerCommand(this.commandFaBing);
-        this.commands.registerCommand(this.commandCrazyThursday);
-        this.commands.registerCommand(this.commandBaiduImage);
-        this.commands.registerCommand(this.commandHomo);
-        this.commands.registerCommand(this.command5k);
-        this.commands.registerCommand(this.commandBa);
-        this.commands.registerCommand(this.commandXibao);
-        this.commands.registerCommand(this.commandBeibao);
-        this.commands.registerCommand(this.commandAbbreviation);
-        this.commands.registerCommand(this.commandMarkdown);
-        this.commands.registerCommand(this.commandPing);
-        this.commands.registerCommand(this.commandMCS);
-        this.commands.registerCommand(this.commandDailyWife);
-        this.commands.registerCommand(this.commandGetWife);
-        this.commands.registerCommand(this.commandDivorce);
-        this.commands.registerCommand(this.commandCloudMusic);
+    /** 统一配置群级功能归属与命令冷却。 */
+    private void configureFeatures() {
+        this.commands.configureRoot("sign", GroupFeature.SIGN.key(), 2);
+        this.commands.configureRoot("签到月历", GroupFeature.SIGN.key(), 3);
+        this.commands.configureRoot("补签", GroupFeature.SIGN.key(), 3);
+        this.commands.configureRoot("抽老婆", GroupFeature.WIFE.key(), 3);
+        this.commands.configureRoot("老婆列表", GroupFeature.WIFE.key(), 3);
+        this.commands.configureRoot("老婆图鉴", GroupFeature.WIFE.key(), 3);
+        this.commands.configureRoot("离婚", GroupFeature.WIFE.key(), 3);
+        this.commands.configureRoot("网易云点歌", GroupFeature.MUSIC.key(), 5);
+        this.commands.configureRoot("百度搜图", GroupFeature.IMAGE.key(), 10);
+        this.commands.configureRoot("随机二次元", GroupFeature.IMAGE.key(), 3);
+        this.commands.configureRoot("活字印刷", GroupFeature.IMAGE.key(), 10);
+        this.commands.configureRoot("5k", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("ba", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("发病", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("喜报", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("悲报", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("恶臭论证", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("生成markdown", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("随机群友", GroupFeature.FUN.key(), 3);
+        this.commands.configureRoot("随机数字", GroupFeature.FUN.key(), 1);
+        this.commands.configureRoot("随机UUID", GroupFeature.FUN.key(), 1);
+        this.commands.configureRoot("选择", GroupFeature.FUN.key(), 1);
+        this.commands.configureRoot("随机星期四", GroupFeature.FUN.key(), 3);
+        this.commands.configureRoot("留言", GroupFeature.FUN.key(), 10);
+        this.commands.configureRoot("mcs", GroupFeature.FUN.key(), 5);
     }
 
     @Override
-    public String getPluginId() {
+    public String getName() {
+        return "基础功能";
+    }
+
+    @Override
+    public String getDescription() {
+        return "签到、随机、点歌、工具类等常用命令";
+    }
+
+    @Override
+    public String getId() {
         return "essential_bot";
     }
 }

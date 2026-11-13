@@ -1,4 +1,4 @@
-package cc.thonly.otomad_helper.util;
+package cc.thonly.horainingyoubot.util;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -6,10 +6,20 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
-import java.io.*;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
-import java.net.URL;
 
+/**
+ * 通用图片处理方法。
+ *
+ * <p>原实现同时存在于 Maimai 与 OtomadHelper 两个模块且内容完全一致，
+ * 现统一到 Core，业务模块直接复用。</p>
+ */
 @Slf4j
 public class ImageUtils {
 

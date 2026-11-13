@@ -1,0 +1,10 @@
+{
+  "id": "intelligence_agencies",
+  "name": "宣发与情报",
+  "version": "1.0.0",
+  "main": "cc.thonly.intelligence_agencies.IntelligenceAgencies",
+  "description": "关键词采集与跨群宣发",
+  "authors": ["thonly"],
+  "depends": [],
+  "apiVersion": 1
+}

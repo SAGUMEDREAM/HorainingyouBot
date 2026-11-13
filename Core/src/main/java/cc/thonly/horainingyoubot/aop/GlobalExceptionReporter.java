@@ -33,7 +33,7 @@ public class GlobalExceptionReporter {
 //                    "within(@org.springframework.stereotype.Controller *) || " +
 //                    "within(@org.springframework.web.bind.annotation.RestController *) || " +
 //                    "within(@cc.thonly.horainingyoubot.command.Command *) || " +
-//                    "this(cc.thonly.horainingyoubot.core.JPlugin)" +
+//                    "this(cc.thonly.horainingyoubot.plugin.BotPlugin)" +
 //                    ")" +
 //                    " && !within(cc.thonly.horainingyoubot.aop.GlobalExceptionReporter)"
 //    )

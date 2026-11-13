@@ -1,7 +1,9 @@
 package cc.thonly.otomad_helper;
 
 import cc.thonly.horainingyoubot.command.Commands;
-import cc.thonly.horainingyoubot.core.JPlugin;
+import cc.thonly.horainingyoubot.data.feature.GroupFeature;
+import cc.thonly.horainingyoubot.plugin.BotPlugin;
+import cc.thonly.horainingyoubot.plugin.PluginContext;
 import cc.thonly.otomad_helper.command.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +13,7 @@ import java.nio.file.Files;
 
 @Slf4j
 @SuppressWarnings({"SpringJavaInjectionPointsAutowiringInspection", "ResultOfMethodCallIgnored"})
-public class OtomadHelper implements JPlugin {
+public class OtomadHelper implements BotPlugin {
     private static final String[] DEPENDENCIES = {
             "numpy",
             "scipy",
@@ -27,53 +29,42 @@ public class OtomadHelper implements JPlugin {
     boolean hasPython = false;
 
     @Override
-    public void onInitialize() {
+    public void onLoad(PluginContext context) {
         this.hasPython = this.checkPython();
         Thread.startVirtualThread(this::checkPythonDep);
         this.ifNotExistRelease("./static/script/BpmDetector.py", "./script/BpmDetector.py");
         this.ifNotExistRelease("./static/script/PitchCorrection4Mirai.py", "./script/PitchCorrection4Mirai.py");
         this.ifNotExistRelease("./static/script/mel.py", "./script/mel.py");
-        this.registerCommands(this.commands);
+        this.registerCommands(context);
     }
 
-    @Autowired
-    CommandRandomTutorial commandRandomTutorial;
-    @Autowired
-    CommandMidiShow commandMidiShow;
-    @Autowired
-    CommandOtmWiki commandOtmWiki;
-    @Autowired
-    CommandNewtone commandNewtone;
-    @Autowired
-    CommandBpmDetector commandBpmDetector;
-    @Autowired
-    CommandBilibili commandBilibili;
-    @Autowired
-    CommandCrystalBall commandCrystalBall;
-    @Autowired
-    CommandSpherization commandSpherization;
-    @Autowired
-    CommandDespherization commandDespherization;
-    @Autowired
-    CommandIMSoHappy commandIMSoHappy;
-    @Autowired
-    CommandCreateOtomad commandCreateOtomad;
-
-    @Override
-    public void registerCommands(Commands commands) {
-        commands.registerCommand(this.commandRandomTutorial);
-        commands.registerCommand(this.commandMidiShow);
-        commands.registerCommand(this.commandOtmWiki);
-        commands.registerCommand(this.commandBilibili);
-        commands.registerCommand(this.commandCrystalBall);
-        commands.registerCommand(this.commandSpherization);
-        commands.registerCommand(this.commandDespherization);
-        commands.registerCommand(this.commandIMSoHappy);
+    public void registerCommands(PluginContext context) {
+        this.commands.registerCommand(context.create(CommandRandomTutorial.class));
+        this.commands.registerCommand(context.create(CommandMidiShow.class));
+        this.commands.registerCommand(context.create(CommandOtmWiki.class));
+        this.commands.registerCommand(context.create(CommandBilibili.class));
+        this.commands.registerCommand(context.create(CommandCrystalBall.class));
+        this.commands.registerCommand(context.create(CommandSpherization.class));
+        this.commands.registerCommand(context.create(CommandDespherization.class));
+        this.commands.registerCommand(context.create(CommandIMSoHappy.class));
         if (this.hasPython) {
-            commands.registerCommand(this.commandNewtone);
-            commands.registerCommand(this.commandBpmDetector);
-            commands.registerCommand(this.commandCreateOtomad);
+            this.commands.registerCommand(context.create(CommandNewtone.class));
+            this.commands.registerCommand(context.create(CommandBpmDetector.class));
+            this.commands.registerCommand(context.create(CommandCreateOtomad.class));
         }
+        this.configureFeatures();
+    }
+
+    private void configureFeatures() {
+        this.commands.configureRoot("测bpm", GroupFeature.OTOMAD.key(), 20);
+        this.commands.configureRoot("帮我修音", GroupFeature.OTOMAD.key(), 30);
+        this.commands.configureRoot("帮我做音mad", GroupFeature.OTOMAD.key(), 10);
+        this.commands.configureRoot("midi搜索", GroupFeature.OTOMAD.key(), 3);
+        this.commands.configureRoot("b站解析", GroupFeature.OTOMAD.key(), 10);
+        this.commands.configureRoot("水晶球", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("球面化", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("逆球面化", GroupFeature.IMAGE.key(), 5);
+        this.commands.configureRoot("我巨爽", GroupFeature.IMAGE.key(), 5);
     }
 
     boolean checkPython() {
@@ -179,8 +170,16 @@ public class OtomadHelper implements JPlugin {
             File outFile = new File(outputPath);
             if (outFile.exists()) return;
 
-            // 注意这里使用 / 开头
-            InputStream resourceAsStream = OtomadHelper.class.getResourceAsStream(resourcePath.startsWith("/") ? resourcePath : "/" + resourcePath);
+            // 规范化资源路径：去掉 ./ 前缀并统一补上 /，否则 jar 内 /./static/... 找不到
+            String normalized = resourcePath.replace('\\', '/');
+            if (normalized.startsWith("./")) {
+                normalized = normalized.substring(2);
+            }
+            if (!normalized.startsWith("/")) {
+                normalized = "/" + normalized;
+            }
+
+            InputStream resourceAsStream = OtomadHelper.class.getResourceAsStream(normalized);
             if (resourceAsStream == null) {
                 throw new FileNotFoundException("Resource not found: " + resourcePath);
             }
@@ -205,7 +204,17 @@ public class OtomadHelper implements JPlugin {
     }
 
     @Override
-    public String getPluginId() {
+    public String getName() {
+        return "音MAD 助手";
+    }
+
+    @Override
+    public String getDescription() {
+        return "音MAD 制作相关的转换、扒谱与工具链";
+    }
+
+    @Override
+    public String getId() {
         return "otomad_helper";
     }
 }

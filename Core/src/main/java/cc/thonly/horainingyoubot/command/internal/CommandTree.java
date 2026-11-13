@@ -35,6 +35,11 @@ public class CommandTree implements CommandEntrypoint {
                                 return;
                             }
                             CommandNode node = root2Node.get(split[0]);
+                            // 修复：命令不存在时 node 为 null，原实现直接调用 iterator() 会 NPE
+                            if (node == null) {
+                                MsgTool.reply(bot, event, ArrayMsgUtils.builder().text("找不到命令: " + split[0]).build());
+                                return;
+                            }
                             List<String> iterator = node.iterator();
                             List<String> output = new ArrayList<>();
                             output.add("# 命令树");

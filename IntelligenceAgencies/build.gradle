@@ -20,3 +20,18 @@ dependencies {
 test {
     useJUnitPlatform()
 }
+
+tasks.register('pluginJar', Jar) {
+    archiveClassifier = 'plugin'
+    from(sourceSets.main.output) {
+        include 'cc/thonly/intelligence_agencies/IntelligenceAgencies.class'
+    }
+    from(sourceSets.main.output.resourcesDir) {
+        include '**'
+    }
+}
+
+tasks.named('jar') {
+    exclude 'cc/thonly/intelligence_agencies/IntelligenceAgencies.class'
+    exclude 'plugin.json'
+}

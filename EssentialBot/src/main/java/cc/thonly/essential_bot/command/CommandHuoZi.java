@@ -38,7 +38,7 @@ public class CommandHuoZi implements CommandEntrypoint {
                             if (bytes != null) {
                                 UUID audioId = this.tempFileController.saveFile(bytes);
                                 HuoZiYinShuaKtProxy.deleteTemp();
-                                bot.sendMsg(event, ArrayMsgUtils.builder().voice("http://127.0.0.1:9920/api/temp_file/get_voice/%s".formatted(audioId)).build(), false);
+                                bot.sendMsg(event, ArrayMsgUtils.builder().voice(cc.thonly.horainingyoubot.Constants.SERVER_BASE_URL + "/api/temp_file/get_voice/" + audioId).build(), false);
                             } else {
                                 bot.sendMsg(event, ArrayMsgUtils.builder().text("未找到相关音频文件。").build(), false);
                             }

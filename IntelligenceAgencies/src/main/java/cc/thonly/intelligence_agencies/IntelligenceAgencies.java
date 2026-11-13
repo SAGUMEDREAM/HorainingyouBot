@@ -6,8 +6,10 @@ import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.config.BotProperties;
 import cc.thonly.horainingyoubot.core.EveryEvents;
-import cc.thonly.horainingyoubot.core.JPlugin;
+import cc.thonly.horainingyoubot.plugin.BotPlugin;
+import cc.thonly.horainingyoubot.plugin.PluginContext;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.feature.GroupFeature;
 import cc.thonly.horainingyoubot.event.internal.EventResult;
 import cc.thonly.intelligence_agencies.data.CollectCache;
 import cc.thonly.intelligence_agencies.repository.CollectCacheRepository;
@@ -21,6 +23,7 @@ import com.mikuac.shiro.dto.action.response.MsgResp;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
 import com.mikuac.shiro.enums.MsgTypeEnum;
 import com.mikuac.shiro.model.ArrayMsg;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
@@ -29,9 +32,11 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+@Slf4j
 @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-public class IntelligenceAgencies implements JPlugin {
+public class IntelligenceAgencies implements BotPlugin {
 
     @Autowired
     Commands commands;
@@ -51,18 +56,19 @@ public class IntelligenceAgencies implements JPlugin {
     final Path keywordPath = Path.of("./data/collect_keyword.txt");
     final Path targetGroup = Path.of("./data/forward_target_group.txt");
     final Path blacklistGroup = Path.of("./data/forward_blacklist_group.txt");
-    final List<Long> collectGroupIds = new ArrayList<>();
-    final List<Long> blacklistGroups = new ArrayList<>();
-    final List<String> keywords = new ArrayList<>();
+    // 修复：配置列表会被命令线程重载、事件线程遍历，普通 ArrayList 会抛 CME
+    final List<Long> collectGroupIds = new CopyOnWriteArrayList<>();
+    final List<Long> blacklistGroups = new CopyOnWriteArrayList<>();
+    final List<String> keywords = new CopyOnWriteArrayList<>();
 
     @Override
-    public void onInitialize() {
+    public void onLoad(PluginContext context) {
         this.reloadConfig();
         this.registerCommands(this.commands);
         this.registerEvents();
     }
 
-    @Override
+    
     public void registerEvents() {
         EveryEvents.RECEIVE_ANY.register(event -> {
             this.handleMessage(event.getBot(), event.getEvent());
@@ -86,9 +92,17 @@ public class IntelligenceAgencies implements JPlugin {
                 return EventResult.PASS;
             }
             ActionData<MsgResp> msg = bot.getMsg(replyMessageId);
-            MsgResp data = msg.getData();
-            List<ArrayMsg> arrayMsg = data.getArrayMsg();
+            if (msg == null || msg.getData() == null) {
+                return EventResult.PASS;
+            }
+            List<ArrayMsg> arrayMsg = msg.getData().getArrayMsg();
+            if (arrayMsg == null || arrayMsg.isEmpty()) {
+                return EventResult.PASS;
+            }
             ActionList<GroupInfoResp> groupList = bot.getGroupList();
+            if (groupList == null || groupList.getData() == null) {
+                return EventResult.PASS;
+            }
             List<GroupInfoResp> groupInfoResps = groupList.getData();
             float nextTime = 1.0f;
             List<Runnable> actions = new ArrayList<>();
@@ -121,19 +135,27 @@ public class IntelligenceAgencies implements JPlugin {
         TxtConfig.read(this.targetGroup, line -> {
             line = line.trim();
             if (!line.isEmpty()) {
-                this.collectGroupIds.add(Long.parseLong(line));
+                try {
+                    this.collectGroupIds.add(Long.parseLong(line));
+                } catch (NumberFormatException e) {
+                    log.warn("宣发目标群配置包含非法行，已忽略：{}", line);
+                }
             }
         });
         TxtConfig.createIfNoExist(this.blacklistGroup);
         TxtConfig.read(this.blacklistGroup, line -> {
             line = line.trim();
             if (!line.isEmpty()) {
-                this.blacklistGroups.add(Long.parseLong(line));
+                try {
+                    this.blacklistGroups.add(Long.parseLong(line));
+                } catch (NumberFormatException e) {
+                    log.warn("宣发黑名单配置包含非法行，已忽略：{}", line);
+                }
             }
         });
     }
 
-    @Override
+    
     public void registerCommands(Commands commands) {
         commands.registerCommand(
                 CommandNode.createRoot("添加宣发黑名单")
@@ -197,6 +219,11 @@ public class IntelligenceAgencies implements JPlugin {
                             bot.sendMsg(event, "重载完成", false);
                         })
         );
+        this.commands.configureRoot("宣发投稿", GroupFeature.INTELLIGENCE.key(), 10);
+        this.commands.configureRoot("添加宣发黑名单", GroupFeature.INTELLIGENCE.key(), 3);
+        this.commands.configureRoot("清空宣发缓存", GroupFeature.INTELLIGENCE.key(), 5);
+        this.commands.configureRoot("宣发菜单", GroupFeature.INTELLIGENCE.key(), 3);
+        this.commands.configureRoot("重载宣发配置", GroupFeature.INTELLIGENCE.key(), 5);
     }
 
     protected void handleMessage(Bot bot, AnyMessageEvent event) {
@@ -207,6 +234,9 @@ public class IntelligenceAgencies implements JPlugin {
             return;
         }
         List<ArrayMsg> arrayMsg = event.getArrayMsg();
+        if (arrayMsg == null || arrayMsg.isEmpty()) {
+            return;
+        }
         if (MsgTool.len(arrayMsg) <= 35) {
             return;
         }
@@ -226,8 +256,12 @@ public class IntelligenceAgencies implements JPlugin {
         CollectCache collectCache = new CollectCache();
         collectCache.setCqcode(listMsg);
         collectCache.setTime(LocalDateTime.now());
+        // 修复：原实现直接在事件线程里同步群发，既阻塞消息处理也容易触发风控；
+        // 改为按 2 秒间隔交给 DeferTask 发送。
+        float delay = 0f;
         for (Long groupId : this.collectGroupIds) {
-            bot.sendGroupMsg(groupId, listCQ, false);
+            DeferTask.create(DeferTask.getId(), delay, () -> bot.sendGroupMsg(groupId, listCQ, false));
+            delay += 2f;
         }
         this.collectCacheRepository.save(collectCache);
     }
@@ -256,7 +290,17 @@ public class IntelligenceAgencies implements JPlugin {
     }
 
     @Override
-    public String getPluginId() {
+    public String getName() {
+        return "宣发与情报";
+    }
+
+    @Override
+    public String getDescription() {
+        return "关键词采集与跨群宣发";
+    }
+
+    @Override
+    public String getId() {
         return "intelligence_agencies";
     }
 }

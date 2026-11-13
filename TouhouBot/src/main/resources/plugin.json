@@ -1,0 +1,10 @@
+{
+  "id": "touhou_bot",
+  "name": "东方 Project",
+  "version": "1.0.0",
+  "main": "cc.thonly.touhou_bot.TouhouBot",
+  "description": "东方相关查询、图片、音乐、信仰与御神签",
+  "authors": ["thonly"],
+  "depends": [],
+  "apiVersion": 1
+}

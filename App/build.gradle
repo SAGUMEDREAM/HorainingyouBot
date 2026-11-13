@@ -14,12 +14,19 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
+    // 内置插件仍放在 lib/ 中，保证 Spring 组件扫描与 JPA 实体/仓库正常注册；
+    // plugins/ 用于第三方外部插件 jar。
     implementation project(':Core')
+    implementation project(':Dashboard')
     implementation project(':EssentialBot')
     implementation project(':IntelligenceAgencies')
     implementation project(':Maimai')
     implementation project(':OtomadHelper')
     implementation project(':TouhouBot')
+}
+
+tasks.named('jar') {
+    enabled = true
 }
 
 test {

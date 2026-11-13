@@ -1,0 +1,10 @@
+{
+  "id": "maimai",
+  "name": "maimai",
+  "version": "1.0.0",
+  "main": "cc.thonly.maimai.Maimai",
+  "description": "maimai 成绩查询与曲库检索",
+  "authors": ["thonly"],
+  "depends": [],
+  "apiVersion": 1
+}

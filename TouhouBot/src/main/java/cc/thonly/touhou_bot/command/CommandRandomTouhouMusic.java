@@ -36,7 +36,7 @@ public class CommandRandomTouhouMusic implements CommandEntrypoint {
                                 return;
                             }
                             UUID audioId = this.tempFileController.saveFile(bytes);
-                            OneBotMedia file = OneBotMedia.builder().file("http://127.0.0.1:9920/api/temp_file/get_voice/%s".formatted(audioId)).cache(false);
+                            OneBotMedia file = OneBotMedia.builder().file(cc.thonly.horainingyoubot.Constants.SERVER_BASE_URL + "/api/temp_file/get_voice/" + audioId).cache(false);
                             bot.sendMsg(event, ArrayMsgUtils.builder().voice(file).build(), false);
                         })
         );

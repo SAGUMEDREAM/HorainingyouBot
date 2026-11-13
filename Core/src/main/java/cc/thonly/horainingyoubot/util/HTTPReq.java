@@ -11,13 +11,17 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Duration;
 import javax.imageio.ImageIO;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 
 @Slf4j
 public class HTTPReq {
-    private static final HttpClient client = HttpClient.newHttpClient();
+    /** 修复：原实现没有任何超时，外部接口卡住会把消息处理线程一起挂死。 */
+    private static final HttpClient client = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
 
     /**
      * 下载单个文件并将其转换为 byte[]
@@ -25,18 +29,26 @@ public class HTTPReq {
     public static byte[] downloadFile(String url) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(30))
                 .build();
 
         try {
             HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
 
             if (response.statusCode() == 200) {
-//                log.info("Successfully downloaded file from {}", url);
-                return response.body();
+                byte[] body = response.body();
+                if (body.length > 64 * 1024 * 1024) {
+                    log.warn("文件过大，已拒绝下载：{}（{} 字节）", url, body.length);
+                    return null;
+                }
+                return body;
             } else {
                 log.error("Failed to download file from {} with status code: {}", url, response.statusCode());
             }
         } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             log.error("Error downloading file from: {}", url, e);
         }
 

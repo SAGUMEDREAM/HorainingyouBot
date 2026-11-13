@@ -1,7 +1,6 @@
 package cc.thonly.horainingyoubot.data.db;
 
 import cc.thonly.horainingyoubot.converter.JsonElementConverter;
-import cc.thonly.horainingyoubot.repository.JsonDataRepository;
 import com.google.gson.JsonElement;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -24,10 +23,6 @@ public class JsonData {
 
     public <T> T getView(EditorFactory<T> factory) {
         return factory.accept(this.internalElement);
-    }
-
-    public void save(JsonDataRepository repository) {
-        repository.save(this);
     }
 
     public interface EditorFactory<T> {

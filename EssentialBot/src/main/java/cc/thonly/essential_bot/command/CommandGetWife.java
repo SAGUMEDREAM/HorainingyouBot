@@ -32,12 +32,17 @@ public class CommandGetWife implements CommandEntrypoint {
                             User user = this.userManager.getOrCreate(event);
                             WifeData wifeData = this.wifeService.getOrCreate(user);
                             List<Long> wifeIdList = wifeData.getWifeList();
-                            List<User> wifeUsrList = wifeIdList.stream().map(wifeUsrId -> this.userManager.getOrCreate(bot, wifeUsrId)).toList();
+                            // 修复：原实现为每个老婆调一次 getOrCreate(bot, id)，
+                            // 缺记录时会串行发起 N 次网络请求；这里只用本地数据 / 直接建记录
+                            List<User> wifeUsrList = wifeIdList.stream()
+                                    .map(id -> this.userManager.getUser(id)
+                                            .orElseGet(() -> this.userManager.forceCreateUser(id)))
+                                    .toList();
                             ArrayMsgUtils builder = ArrayMsgUtils.builder();
                             builder.text("你当前群老婆列表：\n");
                             for (int i = 0; i < wifeUsrList.size(); i++) {
                                 User wifeUsr = wifeUsrList.get(i);
-                                String str = "%s.\n%s\n".formatted(i, wifeUsr.getUsername());
+                                String str = "%s.\n%s\n".formatted(i + 1, wifeUsr.getUsername());
                                 if (i < wifeUsrList.size() - 1) {
                                     str += "\n";
                                 }

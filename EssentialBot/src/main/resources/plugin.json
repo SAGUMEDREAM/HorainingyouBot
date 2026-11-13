@@ -1,0 +1,10 @@
+{
+  "id": "essential_bot",
+  "name": "基础功能",
+  "version": "1.0.0",
+  "main": "cc.thonly.essential_bot.EssentialBot",
+  "description": "签到、经济、抽老婆、点歌、生成等常用命令",
+  "authors": ["thonly"],
+  "depends": [],
+  "apiVersion": 1
+}

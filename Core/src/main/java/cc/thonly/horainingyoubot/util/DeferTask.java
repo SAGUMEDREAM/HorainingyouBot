@@ -4,15 +4,33 @@ import cc.thonly.horainingyoubot.CorePlugin;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * 简易游戏刻延迟任务队列。
+ *
+ * <p>修复点：</p>
+ * <ul>
+ *   <li>原实现使用普通 {@link java.util.ArrayList}，调度线程遍历时其它线程
+ *       {@code create()} 会抛 {@code ConcurrentModificationException}，现改为
+ *       {@link CopyOnWriteArrayList}；</li>
+ *   <li>任务体抛异常会导致整轮 tick 中断，现做单任务兜底；</li>
+ *   <li>新增 {@link #clear()} 供整体重载时安全清空。</li>
+ * </ul>
+ */
 @Setter
 @Getter
 @ToString
 public class DeferTask {
-    public static final List<DeferTask> TASKS = new ArrayList<>();
+
+    private static final Logger LOG = LoggerFactory.getLogger(DeferTask.class);
+
+    private static final List<DeferTask> TASKS = new CopyOnWriteArrayList<>();
+
     private final int serverId;
     private float leftTime;
     private Runnable action;
@@ -24,11 +42,11 @@ public class DeferTask {
         TASKS.add(this);
     }
 
-    public static synchronized DeferTask create(int server, float second, Runnable action) {
+    public static DeferTask create(int server, float second, Runnable action) {
         return new DeferTask(server, second, action);
     }
 
-    public static synchronized void when(int server, BooleanPredicate predicate, float intervalSeconds, Runnable action, Runnable elseAction) {
+    public static void when(int server, BooleanPredicate predicate, float intervalSeconds, Runnable action, Runnable elseAction) {
         create(server, intervalSeconds, () -> {
             if (predicate.get()) {
                 action.run();
@@ -39,24 +57,41 @@ public class DeferTask {
         });
     }
 
-    public static synchronized void repeat(int server, int times, float intervalSeconds, Runnable action) {
-        if (times <= 0) return;
+    public static void repeat(int server, int times, float intervalSeconds, Runnable action) {
+        if (times <= 0) {
+            return;
+        }
         create(server, intervalSeconds, () -> {
             action.run();
             repeat(server, times - 1, intervalSeconds, action);
         });
     }
 
-
-    public static synchronized void tick(int serverId) {
-        Set<DeferTask> collect = TASKS.stream().filter(t -> t.serverId == serverId).collect(Collectors.toSet());
-        for (var task : collect) {
-            task.tick();
+    public static void tick(int serverId) {
+        for (DeferTask task : TASKS) {
+            if (task.serverId != serverId) {
+                continue;
+            }
+            try {
+                task.tick();
+            } catch (RuntimeException e) {
+                LOG.error("延迟任务执行异常，已移除该任务", e);
+                TASKS.remove(task);
+            }
         }
     }
 
-    public static synchronized int getId() {
+    public static int getId() {
         return CorePlugin.START_ID;
+    }
+
+    /** 清空所有待执行任务。 */
+    public static void clear() {
+        TASKS.clear();
+    }
+
+    public static int pendingCount() {
+        return TASKS.size();
     }
 
     public void stop() {
@@ -64,7 +99,8 @@ public class DeferTask {
     }
 
     public synchronized boolean tick() {
-        if (--this.leftTime <= 0) {
+        this.leftTime -= 1;
+        if (this.leftTime <= 0) {
             this.action.run();
             TASKS.remove(this);
             return true;

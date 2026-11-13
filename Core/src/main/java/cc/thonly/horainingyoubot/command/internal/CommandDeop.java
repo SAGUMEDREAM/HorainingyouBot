@@ -6,6 +6,7 @@ import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.PermissionLevel;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.service.AuditLogger;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,9 @@ import java.util.Optional;
 public class CommandDeop implements CommandEntrypoint {
     @Autowired
     UserManagerImpl userManager;
+
+    @Autowired
+    AuditLogger auditLogger;
 
     public void registerCommand(Commands commands) {
         commands.registerCommand(
@@ -28,9 +32,9 @@ public class CommandDeop implements CommandEntrypoint {
                             }
                             Optional<User> userOption = args.getUser("user");
                             userOption.ifPresent(user -> {
-                                user.setPermissionLevel(0);
+                                this.userManager.update(user.getUserId(), u -> u.setPermissionLevel(0));
+                                this.auditLogger.log("deop", event, "target=" + user.getUserId());
                                 bot.sendMsg(event, ArrayMsgUtils.builder().reply(event.getMessageId()).text("已将用户 %s 的权限设置为了 %d".formatted(user.getUserId(), 0)).build(), false);
-                                this.userManager.save(user);
                             });
                         })
         );
