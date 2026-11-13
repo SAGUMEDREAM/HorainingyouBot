@@ -99,4 +99,12 @@ class MarkdownRendererTest {
         assertTrue(withMermaid.contains("globalThis.mermaid"));
         assertTrue(!plain.contains("globalThis.mermaid"));
     }
+
+    @Test
+    void currencyTextDoesNotInjectMathJax() {
+        String plain = MarkdownRenderer.renderDocument("普通文本");
+        String price = MarkdownRenderer.renderDocument("本次消费 $100 到 $200 元");
+        assertTrue(price.length() - plain.length() < 10_000,
+                "金额文本不应加载 MathJax");
+    }
 }

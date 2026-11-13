@@ -177,7 +177,7 @@ public final class MarkdownRenderer {
 
         // 只有内容真正用到时才注入大体积脚本，避免常规文档多背 4 MB
         boolean needMermaid = source.contains("```mermaid");
-        boolean needMath = source.contains("$");
+        boolean needMath = MarkdownMathDetector.hasMath(source);
 
         String mermaid = needMermaid
                 ? "<script>" + MarkdownAssets.mermaidJs() + "</script>"
