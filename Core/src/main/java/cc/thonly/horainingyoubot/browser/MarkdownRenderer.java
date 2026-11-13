@@ -6,29 +6,42 @@ import com.vladsch.flexmark.ext.gfm.tasklist.TaskListExtension;
 import com.vladsch.flexmark.ext.tables.TablesExtension;
 import com.vladsch.flexmark.html.HtmlRenderer;
 import com.vladsch.flexmark.parser.Parser;
+import com.vladsch.flexmark.util.misc.Extension;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Markdown → HTML 渲染器。
  *
- * <p>负责：GFM 扩展、资源内联、代码高亮初始化脚本。不依赖 Playwright，
- * 可以单独做单元测试。</p>
+ * <p>负责：GFM 扩展、front matter、主题、提示卡转换、按需注入代码高亮 /
+ * Mermaid / MathJax 资源。不依赖 Playwright，可以单独做单元测试。</p>
  */
 public final class MarkdownRenderer {
 
-    /** 资源占位符，避免使用 String.format 时被 CSS 中的 % 干扰。 */
     private static final String PLACEHOLDER_HIGHLIGHT_CSS = "/*__HLJS_CSS__*/";
     private static final String PLACEHOLDER_BASE_CSS = "/*__BASE_CSS__*/";
     private static final String PLACEHOLDER_EXTRA_CSS = "/*__EXTRA_CSS__*/";
+    private static final String PLACEHOLDER_THEME = "<!--__THEME__-->";
+    private static final String PLACEHOLDER_HEADER = "<!--__HEADER__-->";
+    private static final String PLACEHOLDER_FOOTER = "<!--__FOOTER__-->";
     private static final String PLACEHOLDER_BODY = "<!--__BODY__-->";
     private static final String PLACEHOLDER_HIGHLIGHT_JS = "/*__HLJS_JS__*/";
+    private static final String PLACEHOLDER_MERMAID_JS = "/*__MERMAID_JS__*/";
+    private static final String PLACEHOLDER_MATHJAX = "/*__MATHJAX__*/";
+
+    /** GitHub Alerts：> [!NOTE] 等。 */
+    private static final Pattern ALERT_PATTERN = Pattern.compile(
+            "<blockquote>\\s*<p>\\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]\\s*",
+            Pattern.CASE_INSENSITIVE);
 
     /**
      * 扩展必须同时注册到 Parser 与 HtmlRenderer：
      * 只注册 Parser 时节点能解析，但渲染阶段没有对应的渲染器，内容会变成空标签。
      */
-    private static final List<com.vladsch.flexmark.util.misc.Extension> EXTENSIONS = List.of(
+    private static final List<Extension> EXTENSIONS = List.of(
             TablesExtension.create(),
             StrikethroughExtension.create(),
             TaskListExtension.create(),
@@ -42,34 +55,86 @@ public final class MarkdownRenderer {
             .extensions(EXTENSIONS)
             .build();
 
+    private static final String MATHJAX_CONFIG = """
+            <script>
+            window.MathJax = {
+              tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']] },
+              svg: { fontCache: 'global' },
+              startup: { typeset: true }
+            };
+            </script>
+            """;
+
     private static final String TEMPLATE = """
             <!DOCTYPE html>
-            <html>
+            <html data-theme="<!--__THEME__-->">
             <head>
             <meta charset="utf-8">
             <style>/*__HLJS_CSS__*/</style>
             <style>/*__BASE_CSS__*/</style>
             <style>/*__EXTRA_CSS__*/</style>
             </head>
-            <body class="markdown-body">
+            <body class="markdown-body" data-theme="<!--__THEME__-->">
+            <header class="md-header"><!--__HEADER__--></header>
             <!--__BODY__-->
+            <footer class="md-footer"><!--__FOOTER__--></footer>
             <script>/*__HLJS_JS__*/</script>
+            /*__MERMAID_JS__*/
+            /*__MATHJAX__*/
             <script>
-            (function () {
+            (async function () {
               try {
                 if (typeof hljs !== 'undefined') {
                   var blocks = document.querySelectorAll('pre code');
                   for (var i = 0; i < blocks.length; i++) {
                     var el = blocks[i];
+                    if (el.classList && el.classList.contains('language-mermaid')) { continue; }
                     try { hljs.highlightElement(el); } catch (e) {}
                     var match = (el.className || '').match(/language-([\\w+#.-]+)/);
                     var pre = el.closest ? el.closest('pre') : null;
-                    if (pre && match) {
-                      pre.setAttribute('data-language', match[1].toLowerCase());
-                    }
+                    if (pre && match) { pre.setAttribute('data-language', match[1].toLowerCase()); }
                   }
                 }
               } catch (e) {}
+
+              try {
+                if (typeof mermaid !== 'undefined') {
+                  var codes = document.querySelectorAll('pre code.language-mermaid');
+                  for (var j = 0; j < codes.length; j++) {
+                    var code = codes[j];
+                    var pre = code.closest ? code.closest('pre') : code.parentNode;
+                    var box = document.createElement('div');
+                    box.className = 'mermaid';
+                    box.textContent = code.textContent;
+                    if (pre && pre.parentNode) { pre.parentNode.replaceChild(box, pre); }
+                  }
+                  if (document.querySelector('.mermaid')) {
+                    mermaid.initialize({
+                      startOnLoad: false,
+                      theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default'
+                    });
+                    await mermaid.run({ querySelector: '.mermaid' });
+                  }
+                }
+              } catch (e) {}
+
+              try {
+                var tries = 0;
+                await new Promise(function (resolve) {
+                  (function check() {
+                    if (window.MathJax && MathJax.startup && MathJax.startup.promise) {
+                      MathJax.startup.promise.then(resolve).catch(resolve);
+                    } else if (++tries > 60) {
+                      resolve();
+                    } else {
+                      setTimeout(check, 50);
+                    }
+                  })();
+                });
+              } catch (e) {}
+
+              try { await document.fonts.ready; } catch (e) {}
+
               requestAnimationFrame(function () {
                 document.body.dataset.rendered = '1';
               });
@@ -87,22 +152,81 @@ public final class MarkdownRenderer {
         if (markdown == null || markdown.isBlank()) {
             return "";
         }
-        return RENDERER.render(PARSER.parse(markdown));
+        return convertAlerts(RENDERER.render(PARSER.parse(markdown)));
     }
 
     /** 渲染完整 HTML 文档，供 Playwright 截图。 */
     public static String renderDocument(String markdown) {
-        return renderDocument(markdown, false);
+        return renderDocument(markdown, null);
     }
 
-    public static String renderDocument(String markdown, boolean dark) {
-        String body = renderBody(markdown);
-        String highlightCss = MarkdownAssets.highlightCss(dark);
+    /** 使用指定主题覆盖 front matter。 */
+    public static String renderDocument(String markdown, MarkdownTheme override) {
+        MarkdownFrontMatter meta = MarkdownFrontMatter.parse(markdown);
+        MarkdownTheme theme = override == null ? meta.theme() : override;
+        String source = meta.body();
+        String body = renderBody(source);
+
+        boolean dark = theme.dark();
+        String header = meta.title().isBlank()
+                ? ""
+                : "<div class=\"md-title\">" + escapeHtml(meta.title()) + "</div>";
+        String footer = meta.footer().isBlank()
+                ? ""
+                : "<span>" + escapeHtml(meta.footer()) + "</span>";
+
+        // 只有内容真正用到时才注入大体积脚本，避免常规文档多背 4 MB
+        boolean needMermaid = source.contains("```mermaid");
+        boolean needMath = source.contains("$");
+
+        String mermaid = needMermaid
+                ? "<script>" + MarkdownAssets.mermaidJs() + "</script>"
+                : "";
+        String mathJax = needMath
+                ? MATHJAX_CONFIG + "<script>" + MarkdownAssets.mathJaxJs() + "</script>"
+                : "";
+
         return TEMPLATE
-                .replace(PLACEHOLDER_HIGHLIGHT_CSS, highlightCss)
+                .replace(PLACEHOLDER_THEME, theme.key())
+                .replace(PLACEHOLDER_HEADER, header)
+                .replace(PLACEHOLDER_FOOTER, footer)
+                .replace(PLACEHOLDER_HIGHLIGHT_CSS, MarkdownAssets.highlightCss(dark))
                 .replace(PLACEHOLDER_BASE_CSS, MarkdownAssets.baseCss())
                 .replace(PLACEHOLDER_EXTRA_CSS, MarkdownAssets.extraCss())
-                .replace(PLACEHOLDER_BODY, body)
-                .replace(PLACEHOLDER_HIGHLIGHT_JS, MarkdownAssets.highlightJs());
+                .replace(PLACEHOLDER_HIGHLIGHT_JS, MarkdownAssets.highlightJs())
+                .replace(PLACEHOLDER_MERMAID_JS, mermaid)
+                .replace(PLACEHOLDER_MATHJAX, mathJax)
+                .replace(PLACEHOLDER_BODY, body);
+    }
+
+    /** 把 GitHub Alerts 语法转换成带样式的提示卡。 */
+    private static String convertAlerts(String html) {
+        Matcher matcher = ALERT_PATTERN.matcher(html);
+        StringBuilder result = new StringBuilder();
+        while (matcher.find()) {
+            String type = matcher.group(1).toLowerCase(Locale.ROOT);
+            String label = switch (type) {
+                case "tip" -> "技巧";
+                case "important" -> "重要";
+                case "warning" -> "注意";
+                case "caution" -> "警告";
+                default -> "提示";
+            };
+            matcher.appendReplacement(result,
+                    "<blockquote class=\"md-alert md-alert-" + type + "\">"
+                            + "<p class=\"md-alert-title\">" + label + "</p><p>");
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    private static String escapeHtml(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 }

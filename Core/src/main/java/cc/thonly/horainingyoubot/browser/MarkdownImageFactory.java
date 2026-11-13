@@ -35,9 +35,9 @@ public class MarkdownImageFactory {
             page.setContent(html, new Page.SetContentOptions()
                     .setWaitUntil(WaitUntilState.LOAD));
             try {
-                // 等待高亮脚本完成；失败不影响排版，继续截图
+                // 等待高亮 / Mermaid / MathJax 完成；失败不影响排版，继续截图
                 page.waitForFunction("document.body.dataset.rendered === '1'", null,
-                        new Page.WaitForFunctionOptions().setTimeout(3_000));
+                        new Page.WaitForFunctionOptions().setTimeout(8_000));
             } catch (RuntimeException ignored) {
                 // 忽略等待超时
             }

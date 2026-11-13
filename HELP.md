@@ -408,3 +408,33 @@ bot:
 ```
 
 概率：N 50%、R 35%、SR 12%、SSR 3%；重复角色每个返还 20 円。
+
+---
+
+## 九、Markdown 渲染
+
+`/生成markdown`、帮助图、命令树、排行榜等共用 `MarkdownImageFactory`，支持以下渲染能力：
+
+| 能力 | 用法 |
+|---|---|
+| GFM 表格 / 任务列表 / 删除线 / 自动链接 | 标准 Markdown 语法 |
+| 代码高亮 | 围栏代码块标注语言，如 ` ```java ` |
+| 提示卡 | `> [!NOTE]`、`> [!TIP]`、`> [!WARNING]`、`> [!CAUTION]`、`> [!IMPORTANT]` |
+| 数学公式 | 行内 `$E=mc^2$`，独立 `$$ ... $$` |
+| 流程图 | ` ```mermaid ` 代码块 |
+| 主题与页眉页脚 | 文件开头 front matter |
+
+front matter 示例：
+
+```markdown
+---
+theme: dark
+title: 本周群战报
+footer: 2026-11-14 自动生成
+---
+```
+
+`theme` 支持 `light` / `dark` / `paper`（也可写中文「暗色」「纸质」）。
+
+所有前端资源（highlight.js、MathJax、Mermaid）都随 jar 打包在 classpath 中，
+不依赖外部 CDN；Mermaid 与 MathJax 只在内容真正用到时才注入，普通文档不会增加体积。

@@ -23,6 +23,8 @@ public final class MarkdownAssets {
     private static volatile String highlightLightCss;
     private static volatile String highlightDarkCss;
     private static volatile String highlightJs;
+    private static volatile String mathJaxJs;
+    private static volatile String mermaidJs;
 
     private MarkdownAssets() {
     }
@@ -63,6 +65,20 @@ public final class MarkdownAssets {
 
     public static boolean hasHighlight() {
         return !highlightJs().isBlank() && !highlightCss(false).isBlank();
+    }
+
+    public static String mathJaxJs() {
+        if (mathJaxJs == null) {
+            mathJaxJs = read(DIR + "mathjax-tex-svg.min.js");
+        }
+        return mathJaxJs;
+    }
+
+    public static String mermaidJs() {
+        if (mermaidJs == null) {
+            mermaidJs = read(DIR + "mermaid.min.js");
+        }
+        return mermaidJs;
     }
 
     private static String read(String path) {

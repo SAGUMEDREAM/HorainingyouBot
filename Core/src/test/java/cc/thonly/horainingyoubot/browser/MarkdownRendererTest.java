@@ -63,4 +63,40 @@ class MarkdownRendererTest {
         assertTrue(MarkdownRenderer.renderBody("").isEmpty());
         assertTrue(MarkdownRenderer.renderBody(null).isEmpty());
     }
+
+    @Test
+    void alertBlockBecomesCard() {
+        String html = MarkdownRenderer.renderBody("> [!WARNING]\n> 小心操作");
+        assertTrue(html.contains("md-alert-warning"));
+        assertTrue(html.contains("注意"));
+    }
+
+    @Test
+    void frontMatterControlsThemeAndHeader() {
+        String html = MarkdownRenderer.renderDocument("""
+                ---
+                theme: dark
+                title: 本周战报
+                footer: 自动生成
+                ---
+                # 正文
+                """);
+        assertTrue(html.contains("data-theme=\"dark\""));
+        assertTrue(html.contains("md-title"));
+        assertTrue(html.contains("本周战报"));
+        assertTrue(html.contains("自动生成"));
+        assertTrue(html.contains("正文"));
+    }
+
+    @Test
+    void mermaidAndMathAreInjectedOnlyWhenUsed() {
+        String plain = MarkdownRenderer.renderDocument("普通文本");
+        String withMermaid = MarkdownRenderer.renderDocument("```mermaid\ngraph TD; A-->B;\n```");
+        String withMath = MarkdownRenderer.renderDocument("$E=mc^2$");
+
+        assertTrue(withMermaid.length() > plain.length() + 1_000_000);
+        assertTrue(withMath.length() > plain.length() + 1_000_000);
+        assertTrue(withMermaid.contains("globalThis.mermaid"));
+        assertTrue(!plain.contains("globalThis.mermaid"));
+    }
 }
