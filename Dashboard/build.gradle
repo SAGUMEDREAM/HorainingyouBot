@@ -1,0 +1,66 @@
+plugins {
+    id 'java'
+}
+
+group = 'cc.thonly'
+version = '0.0.1-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':Core')
+    // 只使用 BCrypt 口令散列，不引入完整 Spring Security 过滤链
+    implementation 'org.springframework.security:spring-security-crypto'
+
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('jar') {
+    enabled = true
+}
+
+// ---------------------------------------------------------------------------
+// 前端构建：Vue 3 + Vite + Naive UI + ECharts
+// 产物直接写入 src/main/resources/static/dashboard，随 jar 一起发布。
+// ---------------------------------------------------------------------------
+def npmCommand = org.gradle.internal.os.OperatingSystem.current().isWindows()
+        ? ['cmd', '/c', 'npm']
+        : ['npm']
+
+def frontendDir = layout.projectDirectory.dir('frontend')
+def staticDir = layout.projectDirectory.dir('src/main/resources/static/dashboard')
+
+tasks.register('npmInstall', Exec) {
+    group = 'dashboard'
+    description = '安装管理面板前端依赖'
+    workingDir = frontendDir.asFile
+    commandLine = npmCommand + ['install', '--no-audit', '--no-fund',
+                                '--registry=https://registry.npmmirror.com']
+    inputs.file(frontendDir.file('package.json'))
+    outputs.dir(frontendDir.dir('node_modules'))
+}
+
+tasks.register('npmBuild', Exec) {
+    group = 'dashboard'
+    description = '构建管理面板前端静态资源'
+    dependsOn 'npmInstall'
+    workingDir = frontendDir.asFile
+    commandLine = npmCommand + ['run', 'build']
+    inputs.dir(frontendDir.dir('src'))
+    inputs.file(frontendDir.file('package.json'))
+    inputs.file(frontendDir.file('vite.config.js'))
+    inputs.file(frontendDir.file('index.html'))
+    outputs.dir(staticDir)
+}
+
+tasks.named('processResources') {
+    dependsOn 'npmBuild'
+}
+
+test {
+    useJUnitPlatform()
+}
