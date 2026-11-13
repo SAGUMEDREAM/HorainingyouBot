@@ -88,6 +88,16 @@ public final class MarkdownRenderer {
             /*__MATHJAX__*/
             <script>
             (async function () {
+              // 粗略估算文本宽度：中文按 2、其余按 1，用于表格列宽分配
+              function textWeight(text) {
+                var s = (text || '').trim();
+                var total = 0;
+                for (var i = 0; i < s.length; i++) {
+                  total += s.charCodeAt(i) > 255 ? 2 : 1;
+                }
+                return total;
+              }
+
               try {
                 if (typeof hljs !== 'undefined') {
                   var blocks = document.querySelectorAll('pre code');
@@ -110,6 +120,33 @@ public final class MarkdownRenderer {
                   var rows = table.querySelectorAll('tbody tr');
                   if (!rows.length) { continue; }
                   var colCount = rows[0].children.length;
+
+                  // 统一表格宽度后，按内容长度分配列宽，避免 auto 布局把某一列撑得过宽
+                  try {
+                    var weights = [];
+                    var headRow = table.querySelector('thead tr');
+                    for (var w = 0; w < colCount; w++) {
+                      var maxWeight = 1;
+                      if (headRow && headRow.children[w]) {
+                        maxWeight = Math.max(maxWeight, textWeight(headRow.children[w].textContent));
+                      }
+                      for (var wr = 0; wr < rows.length; wr++) {
+                        var wc = rows[wr].children[w];
+                        if (wc) { maxWeight = Math.max(maxWeight, textWeight(wc.textContent)); }
+                      }
+                      weights.push(maxWeight);
+                    }
+                    var totalWeight = 0;
+                    for (var tw = 0; tw < weights.length; tw++) { totalWeight += weights[tw]; }
+                    table.style.tableLayout = 'fixed';
+                    for (var cw = 0; cw < colCount; cw++) {
+                      var pct = Math.max(8, (weights[cw] / totalWeight) * 100);
+                      if (headRow && headRow.children[cw]) {
+                        headRow.children[cw].style.width = pct.toFixed(2) + '%';
+                      }
+                    }
+                  } catch (e) {}
+
                   for (var c = 0; c < colCount; c++) {
                     var numeric = true;
                     var hasValue = false;

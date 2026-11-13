@@ -95,7 +95,7 @@ body[data-skin="sakura"] a {
 
 /* ---------- 表格 ---------- */
 body[data-skin="sakura"] table {
-    width: max-content;
+    width: 100%;
     max-width: 100%;
     border: 2px solid #ffd6e6;
     border-radius: 16px;
@@ -141,6 +141,11 @@ body[data-skin="sakura"] pre {
     border: 2px solid #ffd6e6;
     border-radius: 16px;
     box-shadow: 0 6px 16px rgba(232, 106, 166, .08);
+}
+
+body[data-skin="sakura"] pre[data-language]::after {
+    color: #b64076;
+    background: #ffe3ee;
 }
 
 body[data-skin="sakura"] code {

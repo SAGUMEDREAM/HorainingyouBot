@@ -42,8 +42,8 @@ body.markdown-body {
     /* GitHub 基础样式把 table 设为 display:block，会让 thead/tbody 按内容宽度渲染，
        表头背景和边框只覆盖一部分，右侧出现断裂。必须恢复真正的表格布局。 */
     display: table;
-    /* 按内容收紧，避免短表格被拉成宽屏后列宽比例失衡 */
-    width: max-content;
+    /* 统一占满内容区，避免同一文档中多个表格右边缘参差不齐 */
+    width: 100%;
     max-width: 100%;
     table-layout: auto;
     border-collapse: separate;
@@ -197,12 +197,16 @@ body.markdown-body {
 .markdown-body pre[data-language]::after {
     content: attr(data-language);
     position: absolute;
-    top: 12px;
-    right: 16px;
-    font-size: 12px;
+    top: 10px;
+    right: 14px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 600;
     letter-spacing: .06em;
     text-transform: uppercase;
-    color: #8b949e;
+    color: #0969da;
+    background: #ddf4ff;
+    border-radius: 999px;
 }
 
 .markdown-body pre code,
@@ -431,6 +435,11 @@ body[data-theme="dark"] pre {
     border-color: #30363d;
 }
 
+body[data-theme="dark"] pre[data-language]::after {
+    color: #c9d1d9;
+    background: #21262d;
+}
+
 body[data-theme="dark"] code {
     background: #161b22;
 }
@@ -524,6 +533,11 @@ body[data-theme="paper"] table tr:nth-child(2n) td {
 body[data-theme="paper"] pre {
     background: #efe9db;
     border-color: #e2d9c6;
+}
+
+body[data-theme="paper"] pre[data-language]::after {
+    color: #6b5b3e;
+    background: #e6ddc9;
 }
 
 body[data-theme="paper"] blockquote {
