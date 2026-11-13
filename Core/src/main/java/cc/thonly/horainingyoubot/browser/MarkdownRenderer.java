@@ -149,10 +149,27 @@ public final class MarkdownRenderer {
                     if (pre && pre.parentNode) { pre.parentNode.replaceChild(box, pre); }
                   }
                   if (document.querySelector('.mermaid')) {
-                    mermaid.initialize({
-                      startOnLoad: false,
-                      theme: document.body.dataset.theme === 'dark' ? 'dark' : 'default'
-                    });
+                    var mermaidOptions = { startOnLoad: false };
+                    if (document.body.dataset.skin === 'sakura') {
+                      // 让流程图跟随樱花皮肤的粉色系
+                      mermaidOptions.theme = 'base';
+                      mermaidOptions.themeVariables = {
+                        primaryColor: '#ffe3ee',
+                        primaryBorderColor: '#ff9ec4',
+                        primaryTextColor: '#4a3b42',
+                        textColor: '#4a3b42',
+                        nodeTextColor: '#4a3b42',
+                        titleColor: '#c94c86',
+                        lineColor: '#ff8fbd',
+                        secondaryColor: '#e8f4ff',
+                        tertiaryColor: '#fff7fb',
+                        fontFamily: '"CuteTitle", "PingFang SC", "Microsoft YaHei", sans-serif',
+                        fontSize: '15px'
+                      };
+                    } else {
+                      mermaidOptions.theme = document.body.dataset.theme === 'dark' ? 'dark' : 'default';
+                    }
+                    mermaid.initialize(mermaidOptions);
                     await mermaid.run({ querySelector: '.mermaid' });
                   }
                 }

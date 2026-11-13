@@ -134,12 +134,37 @@ body.markdown-body {
 /* ---------- 任务列表 ---------- */
 .markdown-body .task-list-item {
     list-style: none;
-    margin-left: -1.4em;
+    position: relative;
+    padding-left: 27px;
+    margin-left: -1.2em;
 }
 
+/* 隐藏原生复选框，用伪元素画圆角方块，避免不同平台默认样式差异 */
 .markdown-body .task-list-item input[type="checkbox"] {
-    margin-right: 8px;
-    vertical-align: -1px;
+    position: absolute;
+    width: 0;
+    height: 0;
+    margin: 0;
+    opacity: 0;
+}
+
+.markdown-body .task-list-item::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.36em;
+    width: 17px;
+    height: 17px;
+    box-sizing: border-box;
+    border: 2px solid var(--md-border);
+    border-radius: 5px;
+    background: var(--md-soft) no-repeat center / 11px 11px;
+}
+
+.markdown-body .task-list-item:has(input:checked)::before {
+    background-color: var(--md-accent);
+    border-color: var(--md-accent);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5L4.5 9L10 3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .markdown-body ul.contains-task-list,
@@ -442,6 +467,15 @@ body[data-theme="dark"] .md-alert-warning {
 body[data-theme="dark"] .md-alert-caution {
     background: #3d1418;
     border-color: #da3633;
+}
+
+body[data-theme="dark"] .task-list-item::before {
+    background-color: #0d1117;
+}
+
+body[data-theme="dark"] .task-list-item:has(input:checked)::before {
+    background-color: #1f6feb;
+    border-color: #1f6feb;
 }
 
 body[data-theme="dark"] .md-footer {

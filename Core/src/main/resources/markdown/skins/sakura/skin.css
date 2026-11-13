@@ -4,6 +4,10 @@
    ============================================================ */
 
 body.markdown-body[data-skin="sakura"] {
+    --md-accent: #e0569a;
+    --md-border: #ffd6e6;
+    --md-soft: #fff0f6;
+    --md-text: #4a3b42;
     padding: 26px;
     background: #fff4f8;
 }
