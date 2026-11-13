@@ -1,0 +1,25 @@
+plugins {
+    id 'java'
+}
+
+group = 'cc.thonly'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+}
+
+tasks.named('bootJar') {
+    enabled = false
+}
+
+tasks.named('jar') {
+    enabled = true
+    archiveFileName = 'launcher.jar'
+    manifest {
+        attributes 'Main-Class': 'cc.thonly.launcher.Launcher'
+    }
+}
