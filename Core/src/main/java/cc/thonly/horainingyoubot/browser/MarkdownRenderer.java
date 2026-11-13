@@ -79,6 +79,14 @@ public final class MarkdownRenderer {
             </head>
             <body class="markdown-body" data-theme="<!--__THEME__-->" data-skin="<!--__SKIN__-->">
             <div class="md-canvas">
+            <div class="md-decor" aria-hidden="true">
+            <span class="petal p1"></span>
+            <span class="petal p2"></span>
+            <span class="petal p3"></span>
+            <span class="petal p4"></span>
+            <span class="petal p5"></span>
+            <span class="petal p6"></span>
+            </div>
             <header class="md-header"><!--__HEADER__--></header>
             <!--__BODY__-->
             <footer class="md-footer"><!--__FOOTER__--></footer>

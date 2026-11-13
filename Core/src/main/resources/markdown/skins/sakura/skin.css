@@ -48,9 +48,94 @@ body[data-skin="sakura"] .md-canvas::after {
     pointer-events: none;
 }
 
-body[data-skin="sakura"] .md-canvas > * {
+body[data-skin="sakura"] .md-canvas > *:not(.md-decor) {
     position: relative;
     z-index: 1;
+}
+
+/* ---------- 花瓣装饰层 ---------- */
+body[data-skin="sakura"] .md-decor {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+body[data-skin="sakura"] .petal {
+    position: absolute;
+    width: 15px;
+    height: 11px;
+    background: linear-gradient(135deg, #ffd0e2, #ff9ec4);
+    border-radius: 60% 40% 55% 45% / 58% 62% 38% 42%;
+    opacity: .42;
+}
+
+body[data-skin="sakura"] .p1 {
+    top: 46px;
+    left: 5%;
+    transform: rotate(-24deg) scale(.85);
+}
+
+body[data-skin="sakura"] .p2 {
+    top: 132px;
+    right: 6%;
+    transform: rotate(38deg) scale(1.05);
+}
+
+body[data-skin="sakura"] .p3 {
+    top: 42%;
+    left: 2.5%;
+    opacity: .28;
+    transform: rotate(68deg) scale(.62);
+}
+
+body[data-skin="sakura"] .p4 {
+    top: 58%;
+    right: 3%;
+    opacity: .30;
+    transform: rotate(-32deg) scale(.92);
+}
+
+body[data-skin="sakura"] .p5 {
+    bottom: 96px;
+    left: 9%;
+    opacity: .34;
+    transform: rotate(14deg) scale(.75);
+}
+
+body[data-skin="sakura"] .p6 {
+    bottom: 150px;
+    right: 11%;
+    opacity: .26;
+    transform: rotate(-48deg) scale(.68);
+}
+
+/* ---------- 页眉横幅 ---------- */
+body[data-skin="sakura"] .md-header {
+    position: relative;
+    padding: 4px 0 18px 62px;
+    margin-bottom: 28px;
+    border-bottom: 2px dashed #ffc4da;
+}
+
+body[data-skin="sakura"] .md-header::before {
+    content: "❀";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+    color: #ffffff;
+    background: linear-gradient(135deg, #ffb3d1, #e0569a);
+    border-radius: 14px;
+    box-shadow: 0 6px 14px rgba(224, 86, 154, .28);
 }
 
 /* ---------- 标题 ---------- */
@@ -65,9 +150,12 @@ body[data-skin="sakura"] h2 {
 body[data-skin="sakura"] .md-title {
     font-size: 34px;
     color: #d95594;
-    border-bottom: 3px dashed #ffb8d3;
-    padding-bottom: 12px;
-    text-shadow: 0 2px 0 #ffffff;
+    border-bottom: none;
+    padding-bottom: 0;
+    text-shadow:
+        0 1px 0 #ffffff,
+        0 3px 0 rgba(255, 255, 255, .55),
+        0 7px 16px rgba(232, 106, 166, .20);
 }
 
 body[data-skin="sakura"] h1 {
@@ -172,8 +260,21 @@ body[data-skin="sakura"] .task-list-item input[type="checkbox"] {
 
 /* ---------- 页脚与分割线 ---------- */
 body[data-skin="sakura"] .md-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
     border-top: 2px dashed #ffd6e6;
+    padding-top: 14px;
     color: #c07d9b;
+    font-size: 12px;
+}
+
+body[data-skin="sakura"] .md-footer::after {
+    content: "❀ 幻想乡 · HorainingyouBot";
+    color: #e08bb0;
+    letter-spacing: .05em;
+    white-space: nowrap;
 }
 
 body[data-skin="sakura"] hr {

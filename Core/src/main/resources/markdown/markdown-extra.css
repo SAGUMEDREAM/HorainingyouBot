@@ -15,6 +15,11 @@
     display: contents;
 }
 
+/* 装饰层默认不渲染，由皮肤开启 */
+.md-decor {
+    display: none;
+}
+
 body.markdown-body {
     margin: 0;
     padding: 45px;
