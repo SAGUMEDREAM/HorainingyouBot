@@ -429,12 +429,17 @@ front matter 示例：
 ```markdown
 ---
 theme: dark
+skin: sakura
 title: 本周群战报
 footer: 2026-11-14 自动生成
 ---
 ```
 
 `theme` 支持 `light` / `dark` / `paper`（也可写中文「暗色」「纸质」）。
+
+`skin` 控制视觉皮肤，目前支持 `sakura`（樱花，也可写「樱花」）：
+浅粉渐变卡片、网点纹理、圆角与可爱标题字体。不写 `skin` 时保持原有文档风格。
+樱花皮肤使用 JPEG 输出以控制图片体积。
 
 所有前端资源（highlight.js、MathJax、Mermaid）都随 jar 打包在 classpath 中，
 不依赖外部 CDN；Mermaid 与 MathJax 只在内容真正用到时才注入，普通文档不会增加体积。

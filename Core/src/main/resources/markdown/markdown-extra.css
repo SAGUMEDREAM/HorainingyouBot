@@ -11,6 +11,10 @@
 }
 
 /* ---------- 页面容器 ---------- */
+.md-canvas {
+    display: contents;
+}
+
 body.markdown-body {
     margin: 0;
     padding: 45px;

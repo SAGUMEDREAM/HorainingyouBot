@@ -24,7 +24,9 @@ public final class MarkdownRenderer {
     private static final String PLACEHOLDER_HIGHLIGHT_CSS = "/*__HLJS_CSS__*/";
     private static final String PLACEHOLDER_BASE_CSS = "/*__BASE_CSS__*/";
     private static final String PLACEHOLDER_EXTRA_CSS = "/*__EXTRA_CSS__*/";
+    private static final String PLACEHOLDER_SKIN_CSS = "/*__SKIN_CSS__*/";
     private static final String PLACEHOLDER_THEME = "<!--__THEME__-->";
+    private static final String PLACEHOLDER_SKIN = "<!--__SKIN__-->";
     private static final String PLACEHOLDER_HEADER = "<!--__HEADER__-->";
     private static final String PLACEHOLDER_FOOTER = "<!--__FOOTER__-->";
     private static final String PLACEHOLDER_BODY = "<!--__BODY__-->";
@@ -67,17 +69,20 @@ public final class MarkdownRenderer {
 
     private static final String TEMPLATE = """
             <!DOCTYPE html>
-            <html data-theme="<!--__THEME__-->">
+            <html data-theme="<!--__THEME__-->" data-skin="<!--__SKIN__-->">
             <head>
             <meta charset="utf-8">
             <style>/*__HLJS_CSS__*/</style>
             <style>/*__BASE_CSS__*/</style>
             <style>/*__EXTRA_CSS__*/</style>
+            <style>/*__SKIN_CSS__*/</style>
             </head>
-            <body class="markdown-body" data-theme="<!--__THEME__-->">
+            <body class="markdown-body" data-theme="<!--__THEME__-->" data-skin="<!--__SKIN__-->">
+            <div class="md-canvas">
             <header class="md-header"><!--__HEADER__--></header>
             <!--__BODY__-->
             <footer class="md-footer"><!--__FOOTER__--></footer>
+            </div>
             <script>/*__HLJS_JS__*/</script>
             /*__MERMAID_JS__*/
             /*__MATHJAX__*/
@@ -188,11 +193,13 @@ public final class MarkdownRenderer {
 
         return TEMPLATE
                 .replace(PLACEHOLDER_THEME, theme.key())
+                .replace(PLACEHOLDER_SKIN, meta.skin().key())
                 .replace(PLACEHOLDER_HEADER, header)
                 .replace(PLACEHOLDER_FOOTER, footer)
                 .replace(PLACEHOLDER_HIGHLIGHT_CSS, MarkdownAssets.highlightCss(dark))
                 .replace(PLACEHOLDER_BASE_CSS, MarkdownAssets.baseCss())
                 .replace(PLACEHOLDER_EXTRA_CSS, MarkdownAssets.extraCss())
+                .replace(PLACEHOLDER_SKIN_CSS, MarkdownSkinAssets.combinedCss(meta.skin()))
                 .replace(PLACEHOLDER_HIGHLIGHT_JS, MarkdownAssets.highlightJs())
                 .replace(PLACEHOLDER_MERMAID_JS, mermaid)
                 .replace(PLACEHOLDER_MATHJAX, mathJax)

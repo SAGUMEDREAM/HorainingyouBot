@@ -3,6 +3,7 @@ package cc.thonly.horainingyoubot.browser;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.ScreenshotType;
 import com.microsoft.playwright.options.WaitUntilState;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -25,6 +26,7 @@ public class MarkdownImageFactory {
     }
 
     public MarkdownImage render(String markdownText) {
+        MarkdownSkin skin = MarkdownFrontMatter.parse(markdownText).skin();
         String html = MarkdownRenderer.renderDocument(markdownText);
 
         byte[] bytes;
@@ -42,9 +44,13 @@ public class MarkdownImageFactory {
                 // 忽略等待超时
             }
 
-            bytes = page.locator("body")
-                    .screenshot(new Locator.ScreenshotOptions()
-                            .setTimeout(15_000));
+            Locator.ScreenshotOptions options = new Locator.ScreenshotOptions()
+                    .setTimeout(15_000);
+            // 皮肤带渐变背景，PNG 压缩率很差，改用 JPEG 控制图片体积
+            if (skin.hasAssets()) {
+                options.setType(ScreenshotType.JPEG).setQuality(90);
+            }
+            bytes = page.locator("body").screenshot(options);
         } finally {
             page.context().close();
         }

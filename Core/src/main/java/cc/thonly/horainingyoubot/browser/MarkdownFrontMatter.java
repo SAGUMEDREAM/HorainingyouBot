@@ -6,6 +6,7 @@ package cc.thonly.horainingyoubot.browser;
  * <pre>
  * ---
  * theme: dark
+ * skin: sakura
  * title: 本周战报
  * footer: 2026-11-14 生成
  * ---
@@ -13,22 +14,28 @@ package cc.thonly.horainingyoubot.browser;
  *
  * <p>只识别文件开头的一段 {@code ---} 块，不会影响正文中的分隔线。</p>
  */
-public record MarkdownFrontMatter(MarkdownTheme theme, String title, String footer, String body) {
+public record MarkdownFrontMatter(
+        MarkdownTheme theme,
+        MarkdownSkin skin,
+        String title,
+        String footer,
+        String body
+) {
 
     public static MarkdownFrontMatter parse(String markdown) {
         String text = markdown == null ? "" : markdown.replace("\r\n", "\n");
         String trimmed = text.stripLeading();
         if (!trimmed.startsWith("---")) {
-            return new MarkdownFrontMatter(MarkdownTheme.LIGHT, "", "", text);
+            return empty(text);
         }
         int firstLineEnd = trimmed.indexOf('\n');
         if (firstLineEnd < 0) {
-            return new MarkdownFrontMatter(MarkdownTheme.LIGHT, "", "", text);
+            return empty(text);
         }
         String rest = trimmed.substring(firstLineEnd + 1);
         int end = rest.indexOf("\n---");
         if (end < 0) {
-            return new MarkdownFrontMatter(MarkdownTheme.LIGHT, "", "", text);
+            return empty(text);
         }
 
         String header = rest.substring(0, end);
@@ -38,6 +45,7 @@ public record MarkdownFrontMatter(MarkdownTheme theme, String title, String foot
         }
 
         MarkdownTheme theme = MarkdownTheme.LIGHT;
+        MarkdownSkin skin = MarkdownSkin.DEFAULT;
         String title = "";
         String footer = "";
         for (String line : header.split("\n")) {
@@ -53,6 +61,7 @@ public record MarkdownFrontMatter(MarkdownTheme theme, String title, String foot
             String itemValue = value.substring(colon + 1).trim();
             switch (key) {
                 case "theme" -> theme = MarkdownTheme.parse(itemValue);
+                case "skin" -> skin = MarkdownSkin.parse(itemValue);
                 case "title" -> title = itemValue;
                 case "footer" -> footer = itemValue;
                 default -> {
@@ -60,6 +69,11 @@ public record MarkdownFrontMatter(MarkdownTheme theme, String title, String foot
                 }
             }
         }
-        return new MarkdownFrontMatter(theme, title, footer, body);
+        return new MarkdownFrontMatter(theme, skin, title, footer, body);
+    }
+
+    private static MarkdownFrontMatter empty(String body) {
+        return new MarkdownFrontMatter(
+                MarkdownTheme.LIGHT, MarkdownSkin.DEFAULT, "", "", body);
     }
 }

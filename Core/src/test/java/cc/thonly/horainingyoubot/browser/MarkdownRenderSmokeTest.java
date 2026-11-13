@@ -6,6 +6,7 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.ScreenshotType;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 渲染链路冒烟测试（需要本机已安装 Chromium）。
  *
  * <p>默认跳过，设置环境变量 {@code MARKDOWN_SMOKE=true} 后运行，
- * 依次生成亮色 / 暗色 / 纸质三张样例图到 {@code build/} 便于人工检查。</p>
+ * 生成三套主题与樱花皮肤的样例图到 {@code build/} 便于人工检查。</p>
  */
 class MarkdownRenderSmokeTest {
 
@@ -81,39 +82,51 @@ class MarkdownRenderSmokeTest {
                     new BrowserType.LaunchOptions().setHeadless(true));
             try {
                 for (MarkdownTheme theme : MarkdownTheme.values()) {
-                    String source = """
-                            ---
-                            theme: %s
-                            title: 本周群战报
-                            footer: 2026-11-14 自动生成 · HorainingyouBot
-                            ---
-                            """.formatted(theme.key()) + SAMPLE;
-
-                    BrowserContext context = browser.newContext(
-                            new Browser.NewContextOptions()
-                                    .setDeviceScaleFactor(2.5)
-                                    .setJavaScriptEnabled(true));
-                    Page page = context.newPage();
-                    page.setDefaultTimeout(20_000);
-                    page.setContent(MarkdownRenderer.renderDocument(source));
-                    page.waitForFunction("document.body.dataset.rendered === '1'", null,
-                            new Page.WaitForFunctionOptions().setTimeout(10_000));
-
-                    assertTrue(page.locator(".mermaid svg").count() >= 1,
-                            "Mermaid 未渲染：" + theme.key());
-                    assertTrue(page.locator("mjx-container").count() >= 1,
-                            "MathJax 未渲染：" + theme.key());
-
-                    byte[] png = page.locator("body")
-                            .screenshot(new Locator.ScreenshotOptions().setTimeout(20_000));
-                    Path output = Path.of("build", "markdown-sample-" + theme.key() + ".png");
-                    Files.write(output, png);
-                    assertTrue(png.length > 10_000);
-                    context.close();
+                    renderToPng(browser, frontMatter(theme.key(), null) + SAMPLE,
+                            "markdown-sample-" + theme.key());
                 }
+                renderToPng(browser, frontMatter("light", "sakura") + SAMPLE,
+                        "markdown-sample-sakura");
             } finally {
                 browser.close();
             }
         }
+    }
+
+    private static String frontMatter(String theme, String skin) {
+        StringBuilder builder = new StringBuilder("---\n");
+        builder.append("theme: ").append(theme).append('\n');
+        if (skin != null) {
+            builder.append("skin: ").append(skin).append('\n');
+        }
+        builder.append("title: 本周群战报\n");
+        builder.append("footer: 2026-11-14 自动生成 · HorainingyouBot\n");
+        builder.append("---\n");
+        return builder.toString();
+    }
+
+    private static void renderToPng(Browser browser, String source, String name) throws Exception {
+        BrowserContext context = browser.newContext(
+                new Browser.NewContextOptions()
+                        .setDeviceScaleFactor(2.5)
+                        .setJavaScriptEnabled(true));
+        Page page = context.newPage();
+        page.setDefaultTimeout(20_000);
+        page.setContent(MarkdownRenderer.renderDocument(source));
+        page.waitForFunction("document.body.dataset.rendered === '1'", null,
+                new Page.WaitForFunctionOptions().setTimeout(10_000));
+
+        assertTrue(page.locator(".mermaid svg").count() >= 1, "Mermaid 未渲染：" + name);
+        assertTrue(page.locator("mjx-container").count() >= 1, "MathJax 未渲染：" + name);
+
+        Locator.ScreenshotOptions options = new Locator.ScreenshotOptions().setTimeout(20_000);
+        boolean skin = name.contains("sakura");
+        if (skin) {
+            options.setType(ScreenshotType.JPEG).setQuality(90);
+        }
+        byte[] image = page.locator("body").screenshot(options);
+        Files.write(Path.of("build", name + (skin ? ".jpg" : ".png")), image);
+        assertTrue(image.length > 10_000);
+        context.close();
     }
 }

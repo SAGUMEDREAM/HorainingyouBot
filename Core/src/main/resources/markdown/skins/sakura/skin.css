@@ -1,0 +1,167 @@
+/* ============================================================
+   Sakura 樱花皮肤
+   画布化布局：浅粉留白 + 渐变卡片 + 网点 + 花瓣装饰
+   ============================================================ */
+
+body.markdown-body[data-skin="sakura"] {
+    padding: 26px;
+    background: #fff4f8;
+}
+
+body[data-skin="sakura"] .md-canvas {
+    position: relative;
+    display: block;
+    padding: 54px 58px 44px;
+    border: 2px solid #ffd6e6;
+    border-radius: 30px;
+    background:
+        radial-gradient(circle at 10% 0%, rgba(255, 173, 205, .42), transparent 42%),
+        radial-gradient(circle at 96% 100%, rgba(178, 224, 255, .42), transparent 46%),
+        linear-gradient(165deg, #fffafc 0%, #fff0f6 46%, #f4faff 100%);
+    box-shadow: 0 20px 48px rgba(232, 106, 166, .16);
+    overflow: hidden;
+}
+
+/* 网点纹理 */
+body[data-skin="sakura"] .md-canvas::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(232, 106, 166, .055) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events: none;
+}
+
+/* 右上角花瓣装饰 */
+body[data-skin="sakura"] .md-canvas::after {
+    content: "❀";
+    position: absolute;
+    top: 12px;
+    right: 26px;
+    font-size: 48px;
+    line-height: 1;
+    color: rgba(232, 106, 166, .22);
+    pointer-events: none;
+}
+
+body[data-skin="sakura"] .md-canvas > * {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------- 标题 ---------- */
+body[data-skin="sakura"] .md-title,
+body[data-skin="sakura"] h1,
+body[data-skin="sakura"] h2 {
+    font-family: "CuteTitle", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    font-weight: 400;
+    letter-spacing: .03em;
+}
+
+body[data-skin="sakura"] .md-title {
+    font-size: 34px;
+    color: #d95594;
+    border-bottom: 3px dashed #ffb8d3;
+    padding-bottom: 12px;
+    text-shadow: 0 2px 0 #ffffff;
+}
+
+body[data-skin="sakura"] h1 {
+    color: #d95594;
+    border-bottom: 2px solid #ffd6e6;
+}
+
+body[data-skin="sakura"] h2 {
+    color: #c94c86;
+    border-left: 6px solid #ff9ec4;
+    border-radius: 4px;
+    padding-left: 14px;
+}
+
+body[data-skin="sakura"] h3 {
+    color: #b64b7c;
+}
+
+/* ---------- 链接 ---------- */
+body[data-skin="sakura"] a {
+    color: #e0569a;
+    text-decoration: underline wavy rgba(224, 86, 154, .35);
+    text-underline-offset: 3px;
+}
+
+/* ---------- 表格 ---------- */
+body[data-skin="sakura"] table {
+    width: fit-content;
+    min-width: 56%;
+    max-width: 100%;
+    border: 2px solid #ffd6e6;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .72);
+    box-shadow: 0 6px 18px rgba(232, 106, 166, .10);
+}
+
+body[data-skin="sakura"] table th {
+    background: linear-gradient(180deg, #ffe3ee, #ffd6e6);
+    color: #a83f6d;
+    font-family: "CuteTitle", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 400;
+    border-bottom: 2px solid #ffc4da;
+}
+
+body[data-skin="sakura"] table tr:nth-child(2n) td {
+    background: rgba(255, 240, 246, .6);
+}
+
+/* ---------- 代码 ---------- */
+body[data-skin="sakura"] pre {
+    background: #fff7fb;
+    border: 2px solid #ffd6e6;
+    border-radius: 16px;
+    box-shadow: 0 6px 16px rgba(232, 106, 166, .08);
+}
+
+body[data-skin="sakura"] code {
+    background: #ffeaf3;
+    color: #b64076;
+}
+
+body[data-skin="sakura"] pre code,
+body[data-skin="sakura"] pre code.hljs {
+    background: transparent;
+}
+
+/* ---------- 引用卡片 ---------- */
+body[data-skin="sakura"] blockquote {
+    background: rgba(255, 236, 244, .85);
+    border-left: 5px solid #ff9ec4;
+    border-radius: 0 16px 16px 0;
+}
+
+/* ---------- 任务列表 ---------- */
+body[data-skin="sakura"] .task-list-item input[type="checkbox"] {
+    accent-color: #ff9ec4;
+}
+
+/* ---------- 页脚与分割线 ---------- */
+body[data-skin="sakura"] .md-footer {
+    border-top: 2px dashed #ffd6e6;
+    color: #c07d9b;
+}
+
+body[data-skin="sakura"] hr {
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #ffb8d3, transparent);
+}
+
+/* ---------- 图片 ---------- */
+body[data-skin="sakura"] img {
+    border-radius: 14px;
+    border: 3px solid #ffffff;
+    box-shadow: 0 8px 22px rgba(232, 106, 166, .18);
+}
+
+/* ---------- 列表 ---------- */
+body[data-skin="sakura"] ul > li::marker,
+body[data-skin="sakura"] ol > li::marker {
+    color: #ff8fbd;
+}

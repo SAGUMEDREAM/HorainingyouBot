@@ -107,4 +107,20 @@ class MarkdownRendererTest {
         assertTrue(price.length() - plain.length() < 10_000,
                 "金额文本不应加载 MathJax");
     }
+
+    @Test
+    void sakuraSkinInjectsCanvasAndFont() {
+        String html = MarkdownRenderer.renderDocument("---\nskin: sakura\n---\n# 标题");
+        assertTrue(html.contains("data-skin=\"sakura\""));
+        assertTrue(html.contains("md-canvas"));
+        assertTrue(html.contains("CuteTitle"));
+        assertTrue(html.length() > 1_000_000, "樱花皮肤应内联标题字体");
+    }
+
+    @Test
+    void defaultSkinKeepsDocumentLayout() {
+        String html = MarkdownRenderer.renderDocument("# 标题");
+        assertTrue(html.contains("data-skin=\"default\""));
+        assertTrue(!html.contains("CuteTitle"));
+    }
 }

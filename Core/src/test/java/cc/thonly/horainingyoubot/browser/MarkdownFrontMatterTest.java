@@ -49,4 +49,16 @@ class MarkdownFrontMatterTest {
         assertEquals(MarkdownTheme.DARK, MarkdownFrontMatter.parse("---\ntheme: 暗色\n---\nx").theme());
         assertEquals(MarkdownTheme.PAPER, MarkdownFrontMatter.parse("---\ntheme: 纸质\n---\nx").theme());
     }
+
+    @Test
+    void parsesSkin() {
+        assertEquals(MarkdownSkin.SAKURA,
+                MarkdownFrontMatter.parse("---\nskin: sakura\n---\nx").skin());
+        assertEquals(MarkdownSkin.SAKURA,
+                MarkdownFrontMatter.parse("---\nskin: 樱花\n---\nx").skin());
+        assertEquals(MarkdownSkin.DEFAULT,
+                MarkdownFrontMatter.parse("---\nskin: unknown\n---\nx").skin());
+        assertEquals(MarkdownSkin.DEFAULT,
+                MarkdownFrontMatter.parse("# 无 front matter").skin());
+    }
 }
