@@ -91,8 +91,7 @@ body[data-skin="sakura"] a {
 
 /* ---------- 表格 ---------- */
 body[data-skin="sakura"] table {
-    width: fit-content;
-    min-width: 56%;
+    width: max-content;
     max-width: 100%;
     border: 2px solid #ffd6e6;
     border-radius: 16px;
@@ -100,8 +99,28 @@ body[data-skin="sakura"] table {
     box-shadow: 0 6px 18px rgba(232, 106, 166, .10);
 }
 
-body[data-skin="sakura"] table th {
+body[data-skin="sakura"] table thead tr:first-child th:first-child {
+    border-top-left-radius: 14px;
+}
+
+body[data-skin="sakura"] table thead tr:first-child th:last-child {
+    border-top-right-radius: 14px;
+}
+
+body[data-skin="sakura"] table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 14px;
+}
+
+body[data-skin="sakura"] table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 14px;
+}
+
+body[data-skin="sakura"] table thead {
     background: linear-gradient(180deg, #ffe3ee, #ffd6e6);
+}
+
+body[data-skin="sakura"] table th {
+    background: transparent;
     color: #a83f6d;
     font-family: "CuteTitle", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-weight: 400;

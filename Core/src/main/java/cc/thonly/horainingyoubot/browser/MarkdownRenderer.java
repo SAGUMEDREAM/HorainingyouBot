@@ -102,6 +102,41 @@ public final class MarkdownRenderer {
                 }
               } catch (e) {}
 
+              // 纯数字 / 金额列自动右对齐，避免个位数与五位数参差不齐
+              try {
+                var tables = document.querySelectorAll('table');
+                for (var t = 0; t < tables.length; t++) {
+                  var table = tables[t];
+                  var rows = table.querySelectorAll('tbody tr');
+                  if (!rows.length) { continue; }
+                  var colCount = rows[0].children.length;
+                  for (var c = 0; c < colCount; c++) {
+                    var numeric = true;
+                    var hasValue = false;
+                    for (var r = 0; r < rows.length; r++) {
+                      var cell = rows[r].children[c];
+                      if (!cell) { numeric = false; break; }
+                      var text = (cell.textContent || '').trim();
+                      if (!text) { continue; }
+                      hasValue = true;
+                      if (!/^[+-]?[\\d,]+(?:\\.\\d+)?%?\\s*[円元次天分秒个只人条]?$/.test(text)) {
+                        numeric = false;
+                        break;
+                      }
+                    }
+                    if (!numeric || !hasValue) { continue; }
+                    for (var r2 = 0; r2 < rows.length; r2++) {
+                      var target = rows[r2].children[c];
+                      if (target) { target.style.textAlign = 'right'; }
+                    }
+                    var head = table.querySelector('thead tr');
+                    if (head && head.children[c]) {
+                      head.children[c].style.textAlign = 'right';
+                    }
+                  }
+                }
+              } catch (e) {}
+
               try {
                 if (typeof mermaid !== 'undefined') {
                   var codes = document.querySelectorAll('pre code.language-mermaid');

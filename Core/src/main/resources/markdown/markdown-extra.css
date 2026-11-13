@@ -39,28 +39,84 @@ body.markdown-body {
 
 /* ---------- 表格 ---------- */
 .markdown-body table {
-    width: 100%;
+    /* GitHub 基础样式把 table 设为 display:block，会让 thead/tbody 按内容宽度渲染，
+       表头背景和边框只覆盖一部分，右侧出现断裂。必须恢复真正的表格布局。 */
+    display: table;
+    /* 按内容收紧，避免短表格被拉成宽屏后列宽比例失衡 */
+    width: max-content;
+    max-width: 100%;
     table-layout: auto;
     border-collapse: separate;
     border-spacing: 0;
     border: 1px solid var(--md-border);
     border-radius: 8px;
     margin: 16px 0;
+    overflow: visible;
+}
+
+/* 渐变放在 thead 上，避免逐格渲染时出现竖向接缝 */
+.markdown-body table thead {
+    background: linear-gradient(180deg, #f7f9fb, #eef1f4);
 }
 
 .markdown-body table th {
-    background: linear-gradient(180deg, #f7f9fb, #eef1f4);
+    background: transparent;
     font-weight: 600;
+    text-align: left;
     border-bottom: 1px solid var(--md-border);
 }
 
 .markdown-body table th,
 .markdown-body table td {
-    padding: 8px 14px;
+    padding: 10px 16px;
     border-left: none;
     border-right: none;
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+/* GitHub 基础样式会在 th 之间画竖线、在 td 顶部画横线，与我们的边框叠加后
+   会出现「表头有竖线、数据区没有」以及表头下方双线，这里统一去掉。 */
+.markdown-body table thead th {
+    border-left: none;
+    border-right: none;
+}
+
+.markdown-body table tbody td {
+    border-top: none;
+}
+
+/* Markdown 对齐语法（:--- / :---: / ---:） */
+.markdown-body table th[align="center"],
+.markdown-body table td[align="center"] {
+    text-align: center;
+}
+
+.markdown-body table th[align="right"],
+.markdown-body table td[align="right"] {
+    text-align: right;
+}
+
+/* 圆角裁到首尾单元格，避免表头背景盖住圆角 */
+.markdown-body table thead tr:first-child th:first-child {
+    border-top-left-radius: 7px;
+}
+
+.markdown-body table thead tr:first-child th:last-child {
+    border-top-right-radius: 7px;
+}
+
+.markdown-body table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: 7px;
+}
+
+.markdown-body table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: 7px;
+}
+
+/* 空单元格保持行高 */
+.markdown-body table td:empty::after {
+    content: "\00a0";
 }
 
 .markdown-body table tr:nth-child(2n) td {
