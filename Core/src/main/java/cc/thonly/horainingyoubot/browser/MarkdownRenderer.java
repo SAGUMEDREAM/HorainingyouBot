@@ -283,6 +283,22 @@ public final class MarkdownRenderer {
                         fontFamily: '"CuteTitle", "PingFang SC", "Microsoft YaHei", sans-serif',
                         fontSize: '15px'
                       };
+                    } else if (document.body.dataset.skin === 'cyber') {
+                      mermaidOptions.theme = 'dark';
+                    } else if (document.body.dataset.skin === 'touhou') {
+                      mermaidOptions.theme = 'base';
+                      mermaidOptions.themeVariables = {
+                        primaryColor: '#f4eee1',
+                        primaryBorderColor: '#b3392e',
+                        primaryTextColor: '#3d3529',
+                        textColor: '#3d3529',
+                        nodeTextColor: '#3d3529',
+                        lineColor: '#b3392e',
+                        secondaryColor: '#e9ddc6',
+                        tertiaryColor: '#fdf9ef',
+                        fontFamily: '"STKaiti", "KaiTi", "Songti SC", serif',
+                        fontSize: '15px'
+                      };
                     } else {
                       mermaidOptions.theme = document.body.dataset.theme === 'dark' ? 'dark' : 'default';
                     }
@@ -341,7 +357,7 @@ public final class MarkdownRenderer {
         String source = meta.body();
         String body = renderBody(source);
 
-        boolean dark = theme.dark();
+        boolean dark = theme.dark() || meta.skin() == MarkdownSkin.CYBER;
         String header = meta.title().isBlank()
                 ? ""
                 : "<div class=\"md-title\">" + escapeHtml(meta.title()) + "</div>";

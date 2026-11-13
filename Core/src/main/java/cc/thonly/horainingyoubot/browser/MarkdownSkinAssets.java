@@ -18,6 +18,8 @@ public final class MarkdownSkinAssets {
     private static final String FONT_PATH = "/markdown/fonts/cute-title.woff2";
 
     private static volatile String sakuraCss;
+    private static volatile String cyberCss;
+    private static volatile String touhouCss;
     private static volatile String titleFontCss;
 
     private MarkdownSkinAssets() {
@@ -30,9 +32,13 @@ public final class MarkdownSkinAssets {
         }
         String css = switch (skin) {
             case SAKURA -> sakuraCss();
+            case CYBER -> cyberCss();
+            case TOUHOU -> touhouCss();
             default -> "";
         };
-        return titleFontCss() + css;
+        // 可爱标题字体只服务樱花皮肤，其余皮肤保持系统字体
+        String font = skin == MarkdownSkin.SAKURA ? titleFontCss() : "";
+        return font + css;
     }
 
     private static String sakuraCss() {
@@ -40,6 +46,20 @@ public final class MarkdownSkinAssets {
             sakuraCss = readText("/markdown/skins/sakura/skin.css");
         }
         return sakuraCss;
+    }
+
+    private static String cyberCss() {
+        if (cyberCss == null) {
+            cyberCss = readText("/markdown/skins/cyber/skin.css");
+        }
+        return cyberCss;
+    }
+
+    private static String touhouCss() {
+        if (touhouCss == null) {
+            touhouCss = readText("/markdown/skins/touhou/skin.css");
+        }
+        return touhouCss;
     }
 
     private static String titleFontCss() {

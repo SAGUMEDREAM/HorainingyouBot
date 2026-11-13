@@ -1,0 +1,211 @@
+/* ============================================================
+   Touhou 和风皮肤
+   和纸底色 + 朱红点缀 + 内框 + 印章
+   ============================================================ */
+
+body.markdown-body[data-skin="touhou"] {
+    --md-accent: #b3392e;
+    --md-border: #d8ccb5;
+    --md-soft: #f4eee1;
+    --md-text: #3d3529;
+    padding: 24px;
+    background: #efe7d6;
+}
+
+body[data-skin="touhou"] .md-canvas {
+    position: relative;
+    display: block;
+    padding: 52px 56px 44px;
+    background:
+        radial-gradient(circle at 18% 8%, rgba(179, 57, 46, .05), transparent 42%),
+        linear-gradient(160deg, #fdf9ef 0%, #f9f3e4 60%, #f6efdf 100%);
+    border: 1px solid #d3c6ae;
+    border-radius: 3px;
+    box-shadow: 0 12px 32px rgba(90, 70, 40, .14);
+}
+
+/* 内框线 */
+body[data-skin="touhou"] .md-canvas::before {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border: 1px solid rgba(179, 57, 46, .26);
+    pointer-events: none;
+}
+
+body[data-skin="touhou"] .md-canvas > *:not(.md-decor) {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------- 页眉与印章 ---------- */
+body[data-skin="touhou"] .md-header {
+    position: relative;
+    padding: 0 0 18px;
+    margin-bottom: 26px;
+    border-bottom: 3px double #c9b79a;
+}
+
+body[data-skin="touhou"] .md-header::after {
+    content: "幻想";
+    position: absolute;
+    right: 2px;
+    top: -2px;
+    width: 40px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "STKaiti", "KaiTi", "Songti SC", serif;
+    font-size: 15px;
+    line-height: 1.1;
+    color: #fff7ee;
+    background: #b3392e;
+    border-radius: 5px;
+    writing-mode: vertical-rl;
+    letter-spacing: 3px;
+    box-shadow: 0 3px 8px rgba(179, 57, 46, .28);
+}
+
+body[data-skin="touhou"] .md-title {
+    padding-right: 58px;
+    font-family: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+    font-size: 33px;
+    color: #a02f25;
+    letter-spacing: .05em;
+}
+
+/* ---------- 标题与正文 ---------- */
+body[data-skin="touhou"] h1,
+body[data-skin="touhou"] h2,
+body[data-skin="touhou"] h3 {
+    font-family: "STKaiti", "KaiTi", "Songti SC", "SimSun", serif;
+    color: #a02f25;
+    border-color: #d8ccb5;
+}
+
+body[data-skin="touhou"] h2 {
+    border-left: 4px solid #b3392e;
+    padding-left: 12px;
+}
+
+body[data-skin="touhou"] a {
+    color: #b3392e;
+    text-decoration-color: rgba(179, 57, 46, .35);
+}
+
+/* ---------- 表格 ---------- */
+body[data-skin="touhou"] table {
+    border: 1px solid #d3c6ae;
+    border-radius: 3px;
+    background: rgba(255, 253, 246, .78);
+    box-shadow: 0 4px 14px rgba(90, 70, 40, .07);
+}
+
+body[data-skin="touhou"] table thead {
+    background: linear-gradient(180deg, #f1e7d3, #e9ddc6);
+}
+
+body[data-skin="touhou"] table th {
+    color: #8c4a2f;
+    font-family: "STKaiti", "KaiTi", serif;
+    font-weight: 400;
+    border-bottom-color: #d3c6ae;
+}
+
+body[data-skin="touhou"] table tr:nth-child(2n) td {
+    background: rgba(244, 238, 225, .6);
+}
+
+/* ---------- 代码 ---------- */
+body[data-skin="touhou"] pre {
+    background: #f4eee1;
+    border: 1px solid #ddd1ba;
+    border-radius: 4px;
+}
+
+body[data-skin="touhou"] pre[data-language]::after {
+    color: #8c4a2f;
+    background: #eee3cf;
+}
+
+body[data-skin="touhou"] code {
+    background: #f0e7d6;
+    color: #8c4a2f;
+}
+
+body[data-skin="touhou"] pre code,
+body[data-skin="touhou"] pre code.hljs {
+    background: transparent;
+}
+
+/* ---------- 引用 ---------- */
+body[data-skin="touhou"] blockquote {
+    background: rgba(240, 231, 214, .8);
+    border-left: 3px solid #b3392e;
+    color: #4a4033;
+}
+
+/* ---------- 任务列表 ---------- */
+body[data-skin="touhou"] .task-list-item::before {
+    background-color: #f4eee1;
+    border-color: #cdbfa6;
+}
+
+body[data-skin="touhou"] .task-list-item:has(input:checked)::before {
+    background-color: #b3392e;
+    border-color: #b3392e;
+}
+
+/* ---------- 进度条 ---------- */
+body[data-skin="touhou"] .md-progress-track {
+    background: #f0e7d6;
+    border-color: #ddd1ba;
+}
+
+body[data-skin="touhou"] .md-progress-bar {
+    background: linear-gradient(90deg, #d98b74, #b3392e);
+}
+
+/* ---------- 序号徽章 ---------- */
+body[data-skin="touhou"] .rank-badge {
+    background: #b3392e;
+    box-shadow: 0 2px 8px rgba(179, 57, 46, .28);
+}
+
+/* ---------- 页脚与分割线 ---------- */
+body[data-skin="touhou"] .md-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    border-top: 3px double #d3c6ae;
+    padding-top: 14px;
+    color: #8a7a63;
+    font-size: 12px;
+}
+
+body[data-skin="touhou"] .md-footer::after {
+    content: "—— 博丽神社";
+    color: #a02f25;
+    font-family: "STKaiti", "KaiTi", serif;
+    white-space: nowrap;
+}
+
+body[data-skin="touhou"] hr {
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #b3392e, transparent);
+}
+
+/* ---------- 图片 ---------- */
+body[data-skin="touhou"] img {
+    border: 1px solid #d3c6ae;
+    border-radius: 3px;
+    box-shadow: 0 4px 12px rgba(90, 70, 40, .12);
+}
+
+/* ---------- 列表 ---------- */
+body[data-skin="touhou"] ul > li::marker,
+body[data-skin="touhou"] ol > li::marker {
+    color: #b3392e;
+}

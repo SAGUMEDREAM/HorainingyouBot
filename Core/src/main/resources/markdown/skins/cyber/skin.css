@@ -1,0 +1,238 @@
+/* ============================================================
+   Cyber 赛博皮肤
+   深色底 + 霓虹青/粉 + 网格 + 切角卡片
+   ============================================================ */
+
+body.markdown-body[data-skin="cyber"] {
+    --md-accent: #22d3ee;
+    --md-border: #1e2c3f;
+    --md-soft: #0e1622;
+    --md-text: #d6e4f5;
+    padding: 22px;
+    background: #05070d;
+}
+
+body[data-skin="cyber"] .md-canvas {
+    position: relative;
+    display: block;
+    padding: 50px 56px 40px;
+    background:
+        linear-gradient(rgba(34, 211, 238, .05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, .05) 1px, transparent 1px),
+        radial-gradient(circle at 88% 0%, rgba(236, 72, 153, .20), transparent 46%),
+        radial-gradient(circle at 0% 100%, rgba(34, 211, 238, .16), transparent 52%),
+        #0a0f18;
+    background-size: 28px 28px, 28px 28px, auto, auto, auto;
+    box-shadow:
+        inset 0 0 0 1px rgba(34, 211, 238, .28),
+        0 0 46px rgba(34, 211, 238, .10),
+        0 18px 46px rgba(0, 0, 0, .55);
+    clip-path: polygon(
+        0 20px, 20px 0,
+        100% 0,
+        100% calc(100% - 20px), calc(100% - 20px) 100%,
+        0 100%
+    );
+}
+
+body[data-skin="cyber"] .md-canvas > *:not(.md-decor) {
+    position: relative;
+    z-index: 1;
+}
+
+/* ---------- 页眉 ---------- */
+body[data-skin="cyber"] .md-header {
+    padding-bottom: 16px;
+    margin-bottom: 26px;
+    border-bottom: 1px solid rgba(34, 211, 238, .30);
+}
+
+body[data-skin="cyber"] .md-title {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    font-size: 31px;
+    letter-spacing: .06em;
+    color: #7fe7f7;
+    text-shadow: 0 0 14px rgba(34, 211, 238, .45);
+}
+
+body[data-skin="cyber"] .md-title::before {
+    content: "// ";
+    color: #ec4899;
+    text-shadow: 0 0 12px rgba(236, 72, 153, .55);
+}
+
+/* ---------- 标题与正文 ---------- */
+body[data-skin="cyber"] h1,
+body[data-skin="cyber"] h2,
+body[data-skin="cyber"] h3 {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    color: #7fe7f7;
+    border-color: rgba(34, 211, 238, .28);
+}
+
+body[data-skin="cyber"] h2 {
+    border-left: 4px solid #22d3ee;
+    box-shadow: -6px 0 14px rgba(34, 211, 238, .18);
+}
+
+body[data-skin="cyber"] p,
+body[data-skin="cyber"] li,
+body[data-skin="cyber"] span,
+body[data-skin="cyber"] strong,
+body[data-skin="cyber"] em,
+body[data-skin="cyber"] td,
+body[data-skin="cyber"] th {
+    color: #d6e4f5;
+}
+
+body[data-skin="cyber"] a {
+    color: #22d3ee;
+    text-decoration-color: rgba(34, 211, 238, .45);
+}
+
+/* ---------- 表格 ---------- */
+body[data-skin="cyber"] table {
+    border: 1px solid rgba(34, 211, 238, .28);
+    border-radius: 4px;
+    background: rgba(8, 13, 22, .72);
+    box-shadow: 0 0 24px rgba(34, 211, 238, .07);
+}
+
+/* 基础样式会在 tr 上画浅色斑马纹，深色皮肤下必须清掉 */
+body[data-skin="cyber"] table tr,
+body[data-skin="cyber"] table tr:nth-child(2n) {
+    background: transparent;
+}
+
+body[data-skin="cyber"] table thead {
+    background: linear-gradient(180deg, rgba(34, 211, 238, .18), rgba(34, 211, 238, .05));
+}
+
+body[data-skin="cyber"] table th,
+body[data-skin="cyber"] table td {
+    color: #d6e4f5;
+    border-color: rgba(34, 211, 238, .12);
+}
+
+body[data-skin="cyber"] table th {
+    color: #7fe7f7;
+    font-family: Consolas, monospace;
+    border-bottom-color: rgba(34, 211, 238, .30);
+}
+
+body[data-skin="cyber"] table tr:nth-child(2n) td {
+    background: rgba(20, 32, 48, .45);
+}
+
+/* ---------- 代码 ---------- */
+body[data-skin="cyber"] pre {
+    background: #070b12;
+    border: 1px solid rgba(34, 211, 238, .25);
+    border-radius: 6px;
+}
+
+body[data-skin="cyber"] pre[data-language]::after {
+    color: #7fe7f7;
+    background: rgba(34, 211, 238, .14);
+}
+
+body[data-skin="cyber"] code {
+    background: rgba(34, 211, 238, .10);
+    color: #7fe7f7;
+}
+
+body[data-skin="cyber"] pre code,
+body[data-skin="cyber"] pre code.hljs {
+    background: transparent;
+}
+
+/* ---------- 引用与提示卡 ---------- */
+body[data-skin="cyber"] blockquote {
+    background: rgba(34, 211, 238, .07);
+    border-left: 3px solid #22d3ee;
+    color: #b9cde4;
+}
+
+body[data-skin="cyber"] .md-alert-note {
+    background: rgba(34, 211, 238, .12);
+    border-color: #22d3ee;
+}
+
+body[data-skin="cyber"] .md-alert-tip {
+    background: rgba(52, 211, 153, .12);
+    border-color: #34d399;
+}
+
+body[data-skin="cyber"] .md-alert-important {
+    background: rgba(167, 139, 250, .14);
+    border-color: #a78bfa;
+}
+
+body[data-skin="cyber"] .md-alert-warning {
+    background: rgba(251, 191, 36, .14);
+    border-color: #fbbf24;
+}
+
+body[data-skin="cyber"] .md-alert-caution {
+    background: rgba(248, 113, 113, .14);
+    border-color: #f87171;
+}
+
+/* ---------- 任务列表 ---------- */
+body[data-skin="cyber"] .task-list-item::before {
+    background-color: #0e1622;
+    border-color: #2a3b52;
+}
+
+body[data-skin="cyber"] .task-list-item:has(input:checked)::before {
+    background-color: #22d3ee;
+    border-color: #22d3ee;
+}
+
+/* ---------- 进度条 ---------- */
+body[data-skin="cyber"] .md-progress-track {
+    background: #0e1622;
+    border-color: #1e2c3f;
+}
+
+body[data-skin="cyber"] .md-progress-bar {
+    background: linear-gradient(90deg, #22d3ee, #ec4899);
+    box-shadow: 0 0 12px rgba(34, 211, 238, .45);
+}
+
+/* ---------- 序号徽章 ---------- */
+body[data-skin="cyber"] .rank-badge {
+    background: #22d3ee;
+    color: #04121a;
+    box-shadow: 0 0 14px rgba(34, 211, 238, .45);
+}
+
+/* ---------- 页脚与分割线 ---------- */
+body[data-skin="cyber"] .md-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid rgba(34, 211, 238, .25);
+    padding-top: 14px;
+    color: #6f8aa8;
+    font-size: 12px;
+}
+
+body[data-skin="cyber"] .md-footer::after {
+    content: "◢ HORAININGYOU BOT";
+    color: #22d3ee;
+    letter-spacing: .12em;
+    white-space: nowrap;
+}
+
+body[data-skin="cyber"] hr {
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #22d3ee, transparent);
+}
+
+/* ---------- 图片 ---------- */
+body[data-skin="cyber"] img {
+    border: 1px solid rgba(34, 211, 238, .35);
+    border-radius: 4px;
+}

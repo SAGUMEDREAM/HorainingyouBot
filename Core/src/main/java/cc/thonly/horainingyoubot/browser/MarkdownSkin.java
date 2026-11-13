@@ -9,7 +9,9 @@ package cc.thonly.horainingyoubot.browser;
 public enum MarkdownSkin {
 
     DEFAULT("default"),
-    SAKURA("sakura");
+    SAKURA("sakura"),
+    CYBER("cyber"),
+    TOUHOU("touhou");
 
     private final String key;
 
@@ -31,6 +33,8 @@ public enum MarkdownSkin {
         }
         return switch (input.trim().toLowerCase()) {
             case "sakura", "樱花", "粉色" -> SAKURA;
+            case "cyber", "赛博", "霓虹", "科技" -> CYBER;
+            case "touhou", "和风", "东方", "神社" -> TOUHOU;
             default -> DEFAULT;
         };
     }

@@ -97,6 +97,10 @@ class MarkdownRenderSmokeTest {
                 }
                 renderToPng(browser, frontMatter("light", "sakura") + SAMPLE,
                         "markdown-sample-sakura");
+                renderToPng(browser, frontMatter("light", "cyber") + SAMPLE,
+                        "markdown-sample-cyber");
+                renderToPng(browser, frontMatter("light", "touhou") + SAMPLE,
+                        "markdown-sample-touhou");
             } finally {
                 browser.close();
             }
@@ -130,7 +134,7 @@ class MarkdownRenderSmokeTest {
         assertTrue(page.locator("mjx-container").count() >= 1, "MathJax 未渲染：" + name);
 
         Locator.ScreenshotOptions options = new Locator.ScreenshotOptions().setTimeout(20_000);
-        boolean skin = name.contains("sakura");
+        boolean skin = name.contains("sakura") || name.contains("cyber") || name.contains("touhou");
         if (skin) {
             options.setType(ScreenshotType.JPEG).setQuality(90);
         }
