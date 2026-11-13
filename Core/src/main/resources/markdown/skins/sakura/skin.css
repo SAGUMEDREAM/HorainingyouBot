@@ -236,6 +236,19 @@ body[data-skin="sakura"] pre[data-language]::after {
     background: #ffe3ee;
 }
 
+body[data-skin="sakura"] .md-progress-track {
+    background: #fff0f6;
+    border-color: #ffd6e6;
+}
+
+body[data-skin="sakura"] .md-progress-bar {
+    background: linear-gradient(90deg, #ffc4da, #e0569a);
+}
+
+body[data-skin="sakura"] .rank-badge {
+    box-shadow: 0 2px 8px rgba(224, 86, 154, .30);
+}
+
 body[data-skin="sakura"] code {
     background: #ffeaf3;
     color: #b64076;

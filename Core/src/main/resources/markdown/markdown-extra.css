@@ -57,6 +57,7 @@ body.markdown-body {
     border-radius: 8px;
     margin: 16px 0;
     overflow: visible;
+    box-shadow: 0 3px 14px rgba(23, 43, 77, .06);
 }
 
 /* 渐变放在 thead 上，避免逐格渲染时出现竖向接缝 */
@@ -134,6 +135,76 @@ body.markdown-body {
 
 .markdown-body table td:first-child {
     font-weight: 500;
+}
+
+/* ---------- 序号徽章 ---------- */
+.markdown-body .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    background: var(--md-accent);
+    box-shadow: 0 2px 6px rgba(9, 105, 218, .25);
+}
+
+.markdown-body table tbody tr:nth-child(1) .rank-badge {
+    background: linear-gradient(135deg, #ffd66b, #f0a500);
+    box-shadow: 0 2px 8px rgba(240, 165, 0, .35);
+}
+
+.markdown-body table tbody tr:nth-child(2) .rank-badge {
+    background: linear-gradient(135deg, #d3d9e0, #9aa4af);
+    box-shadow: 0 2px 8px rgba(154, 164, 175, .30);
+}
+
+.markdown-body table tbody tr:nth-child(3) .rank-badge {
+    background: linear-gradient(135deg, #f0b98a, #c97f45);
+    box-shadow: 0 2px 8px rgba(201, 127, 69, .30);
+}
+
+/* ---------- 进度条 ---------- */
+.md-progress {
+    margin: 16px 0;
+}
+
+.md-progress-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: var(--md-text);
+}
+
+.md-progress-label {
+    font-weight: 500;
+}
+
+.md-progress-value {
+    font-weight: 700;
+    color: var(--md-accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.md-progress-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--md-soft);
+    border: 1px solid var(--md-border);
+    overflow: hidden;
+}
+
+.md-progress-bar {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #7cc0ff, #0969da);
 }
 
 /* ---------- 任务列表 ---------- */
@@ -445,6 +516,15 @@ body[data-theme="dark"] pre[data-language]::after {
     background: #21262d;
 }
 
+body[data-theme="dark"] .md-progress-track {
+    background: #161b22;
+    border-color: #30363d;
+}
+
+body[data-theme="dark"] .md-progress-bar {
+    background: linear-gradient(90deg, #1f6feb, #58a6ff);
+}
+
 body[data-theme="dark"] code {
     background: #161b22;
 }
@@ -543,6 +623,15 @@ body[data-theme="paper"] pre {
 body[data-theme="paper"] pre[data-language]::after {
     color: #6b5b3e;
     background: #e6ddc9;
+}
+
+body[data-theme="paper"] .md-progress-track {
+    background: #efe9db;
+    border-color: #e2d9c6;
+}
+
+body[data-theme="paper"] .md-progress-bar {
+    background: linear-gradient(90deg, #d9c39a, #8a6d3b);
 }
 
 body[data-theme="paper"] blockquote {

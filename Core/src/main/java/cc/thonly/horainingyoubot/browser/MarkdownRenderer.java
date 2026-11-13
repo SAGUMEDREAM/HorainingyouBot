@@ -111,7 +111,7 @@ public final class MarkdownRenderer {
                   var blocks = document.querySelectorAll('pre code');
                   for (var i = 0; i < blocks.length; i++) {
                     var el = blocks[i];
-                    if (el.classList && el.classList.contains('language-mermaid')) { continue; }
+                    if (el.classList && (el.classList.contains('language-mermaid') || el.classList.contains('language-progress'))) { continue; }
                     try { hljs.highlightElement(el); } catch (e) {}
                     var match = (el.className || '').match(/language-([\\w+#.-]+)/);
                     var pre = el.closest ? el.closest('pre') : null;
@@ -179,6 +179,78 @@ public final class MarkdownRenderer {
                       head.children[c].style.textAlign = 'right';
                     }
                   }
+                }
+              } catch (e) {}
+
+              // 第一列是 1..N 连续数字时，渲染成圆形序号徽章
+              try {
+                for (var rt = 0; rt < tables.length; rt++) {
+                  var rankTable = tables[rt];
+                  var rankRows = rankTable.querySelectorAll('tbody tr');
+                  if (rankRows.length < 2) { continue; }
+                  var isRank = true;
+                  for (var rr = 0; rr < rankRows.length; rr++) {
+                    var firstCell = rankRows[rr].children[0];
+                    if (!firstCell) { isRank = false; break; }
+                    var rankText = (firstCell.textContent || '').trim();
+                    if (!/^\\d+$/.test(rankText) || parseInt(rankText, 10) !== rr + 1) {
+                      isRank = false;
+                      break;
+                    }
+                  }
+                  if (!isRank) { continue; }
+                  for (var rb = 0; rb < rankRows.length; rb++) {
+                    var rankCell = rankRows[rb].children[0];
+                    var badge = document.createElement('span');
+                    badge.className = 'rank-badge';
+                    badge.textContent = String(rb + 1);
+                    rankCell.textContent = '';
+                    rankCell.appendChild(badge);
+                    rankCell.style.textAlign = 'center';
+                  }
+                  var rankHead = rankTable.querySelector('thead tr');
+                  if (rankHead && rankHead.children[0]) {
+                    rankHead.children[0].style.textAlign = 'center';
+                  }
+                }
+              } catch (e) {}
+
+              // ```progress 代码块转成进度条：第一行 "75 可选标签"
+              try {
+                var progressBlocks = document.querySelectorAll('pre code.language-progress');
+                for (var p = 0; p < progressBlocks.length; p++) {
+                  var progressCode = progressBlocks[p];
+                  var progressPre = progressCode.closest ? progressCode.closest('pre') : progressCode.parentNode;
+                  if (!progressPre || !progressPre.parentNode) { continue; }
+                  var progressText = (progressCode.textContent || '').trim();
+                  var progressMatch = progressText.match(/^(\\d{1,3})(?:\\s+([\\s\\S]+))?$/);
+                  var progressValue = progressMatch ? Math.min(100, parseInt(progressMatch[1], 10)) : 0;
+                  var progressLabel = progressMatch && progressMatch[2] ? progressMatch[2].trim() : '';
+
+                  var wrap = document.createElement('div');
+                  wrap.className = 'md-progress';
+
+                  var progressHead = document.createElement('div');
+                  progressHead.className = 'md-progress-head';
+                  var label = document.createElement('span');
+                  label.className = 'md-progress-label';
+                  label.textContent = progressLabel;
+                  var value = document.createElement('span');
+                  value.className = 'md-progress-value';
+                  value.textContent = progressValue + '%';
+                  progressHead.appendChild(label);
+                  progressHead.appendChild(value);
+
+                  var track = document.createElement('div');
+                  track.className = 'md-progress-track';
+                  var bar = document.createElement('div');
+                  bar.className = 'md-progress-bar';
+                  bar.style.width = progressValue + '%';
+                  track.appendChild(bar);
+
+                  wrap.appendChild(progressHead);
+                  wrap.appendChild(track);
+                  progressPre.parentNode.replaceChild(wrap, progressPre);
                 }
               } catch (e) {}
 

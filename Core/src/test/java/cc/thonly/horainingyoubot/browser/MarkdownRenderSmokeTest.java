@@ -68,6 +68,16 @@ class MarkdownRenderSmokeTest {
             \\sum_{i=1}^{n} x_i = 100
             $$
 
+            本周任务进度：
+
+            ```progress
+            75 连续签到
+            ```
+
+            ```progress
+            32 东方图鉴收集
+            ```
+
             更多请见 https://example.com 。
             """;
 
