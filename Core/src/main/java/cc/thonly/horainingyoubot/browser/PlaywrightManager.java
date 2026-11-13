@@ -78,6 +78,21 @@ public class PlaywrightManager {
         return context.newPage();
     }
 
+    /**
+     * 创建一个开启 JavaScript 的页面。
+     *
+     * <p>Markdown 渲染需要用 JS 做代码高亮；其余截图场景继续使用
+     * {@link #newPage()}，避免执行页面里的未知脚本。</p>
+     */
+    public Page newPageWithScript() {
+        BrowserContext context = this.browser().newContext(
+                new Browser.NewContextOptions()
+                        .setDeviceScaleFactor(2.5)
+                        .setJavaScriptEnabled(true)
+        );
+        return context.newPage();
+    }
+
     public Page newPageWithProxy(Proxy proxy) {
         BrowserContext context = this.browser().newContext(
                 new Browser.NewContextOptions()

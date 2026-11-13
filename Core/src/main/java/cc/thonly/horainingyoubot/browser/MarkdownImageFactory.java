@@ -3,9 +3,7 @@ package cc.thonly.horainingyoubot.browser;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
-import com.vladsch.flexmark.html.HtmlRenderer;
-import com.vladsch.flexmark.parser.Parser;
-import com.vladsch.flexmark.util.ast.Node;
+import com.microsoft.playwright.options.WaitUntilState;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -27,50 +25,22 @@ public class MarkdownImageFactory {
     }
 
     public MarkdownImage render(String markdownText) {
-        Parser parser = Parser.builder().build();
-        HtmlRenderer renderer = HtmlRenderer.builder().build();
-
-        Node document = parser.parse(markdownText);
-        String html = renderer.render(document);
-
-        String css = CSSTools.tryGetGithubMarkdownCSS();
-
-        html = """
-                <html>
-                <head>
-                <style>%s</style>
-                <style>
-                    body {
-                      margin: 0;
-                      padding: 16px;
-                      display: inline-block;
-                    }
-                    body {
-                      margin: 0;
-                      padding: 24px;
-                      background: white;
-                    }
-                    .markdown-body {
-                    		box-sizing: border-box;
-                    		min-width: 200px;
-                    		max-width: 980px;
-                    		margin: 0 auto;
-                    		padding: 45px;
-                    }
-                </style>
-                </head>
-                <body class="markdown-body">
-                %s
-                </body>
-                </html>
-                """.formatted(css, html);
+        String html = MarkdownRenderer.renderDocument(markdownText);
 
         byte[] bytes;
-
-        Page page = this.manager.newPage();
+        // 代码高亮需要执行页面内联脚本，这里使用开启 JS 的页面
+        Page page = this.manager.newPageWithScript();
         try {
             page.setDefaultTimeout(15_000);
-            page.setContent(html);
+            page.setContent(html, new Page.SetContentOptions()
+                    .setWaitUntil(WaitUntilState.LOAD));
+            try {
+                // 等待高亮脚本完成；失败不影响排版，继续截图
+                page.waitForFunction("document.body.dataset.rendered === '1'", null,
+                        new Page.WaitForFunctionOptions().setTimeout(3_000));
+            } catch (RuntimeException ignored) {
+                // 忽略等待超时
+            }
 
             bytes = page.locator("body")
                     .screenshot(new Locator.ScreenshotOptions()

@@ -1,0 +1,203 @@
+/* ============================================================
+   Markdown 精美渲染扩展样式
+   叠加在 github-markdown.css 之上，全部为静态效果，截图友好。
+   ============================================================ */
+
+:root {
+    --md-accent: #0969da;
+    --md-border: #d0d7de;
+    --md-soft: #f6f8fa;
+    --md-text: #1f2328;
+}
+
+/* ---------- 页面容器 ---------- */
+body.markdown-body {
+    margin: 0;
+    padding: 45px;
+    max-width: 980px;
+    box-sizing: border-box;
+    background: #ffffff;
+}
+
+/* ---------- 中文排版 ---------- */
+.markdown-body {
+    line-height: 1.8;
+    letter-spacing: .01em;
+    color: var(--md-text);
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.markdown-body p,
+.markdown-body li {
+    line-height: 1.8;
+}
+
+/* ---------- 表格 ---------- */
+.markdown-body table {
+    width: 100%;
+    table-layout: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--md-border);
+    border-radius: 8px;
+    margin: 16px 0;
+}
+
+.markdown-body table th {
+    background: linear-gradient(180deg, #f7f9fb, #eef1f4);
+    font-weight: 600;
+    border-bottom: 1px solid var(--md-border);
+}
+
+.markdown-body table th,
+.markdown-body table td {
+    padding: 8px 14px;
+    border-left: none;
+    border-right: none;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.markdown-body table tr:nth-child(2n) td {
+    background: #fbfcfd;
+}
+
+.markdown-body table tr:last-child td {
+    border-bottom: none;
+}
+
+.markdown-body table td:first-child {
+    font-weight: 500;
+}
+
+/* ---------- 任务列表 ---------- */
+.markdown-body .task-list-item {
+    list-style: none;
+    margin-left: -1.4em;
+}
+
+.markdown-body .task-list-item input[type="checkbox"] {
+    margin-right: 8px;
+    vertical-align: -1px;
+}
+
+.markdown-body ul.contains-task-list,
+.markdown-body ul.task-list {
+    padding-left: 1.6em;
+}
+
+/* ---------- 代码块窗口化 ---------- */
+.markdown-body pre {
+    position: relative;
+    padding: 42px 18px 16px;
+    border-radius: 10px;
+    background: var(--md-soft);
+    border: 1px solid #e3e8ee;
+    overflow: hidden;
+}
+
+.markdown-body pre::before {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: 16px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f56;
+    box-shadow: 18px 0 0 #ffbd2e, 36px 0 0 #27c93f;
+}
+
+.markdown-body pre[data-language]::after {
+    content: attr(data-language);
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    font-size: 12px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #8b949e;
+}
+
+.markdown-body pre code,
+.markdown-body pre code.hljs {
+    background: transparent;
+    padding: 0;
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+
+.markdown-body pre code {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+}
+
+/* ---------- 引用卡片 ---------- */
+.markdown-body blockquote {
+    border-left: 4px solid var(--md-accent);
+    background: var(--md-soft);
+    border-radius: 0 8px 8px 0;
+    padding: 12px 16px;
+    color: #3d444d;
+    margin: 16px 0;
+}
+
+.markdown-body blockquote > :first-child {
+    margin-top: 0;
+}
+
+.markdown-body blockquote > :last-child {
+    margin-bottom: 0;
+}
+
+/* ---------- 标题 ---------- */
+.markdown-body h1 {
+    letter-spacing: .01em;
+    border-bottom: 2px solid var(--md-border);
+    padding-bottom: 8px;
+}
+
+.markdown-body h2 {
+    border-bottom: none;
+    border-left: 5px solid var(--md-accent);
+    padding-left: 12px;
+}
+
+.markdown-body h3 {
+    color: #24292f;
+}
+
+/* ---------- 链接与图片 ---------- */
+.markdown-body a {
+    color: var(--md-accent);
+    text-decoration: none;
+}
+
+.markdown-body img {
+    max-width: 100%;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+}
+
+/* ---------- 行内代码 ---------- */
+.markdown-body code {
+    font-variant-ligatures: none;
+}
+
+/* ---------- 分隔线 ---------- */
+.markdown-body hr {
+    height: 2px;
+    border: none;
+    background: linear-gradient(90deg, var(--md-border), transparent);
+    margin: 24px 0;
+}
+
+/* ---------- 列表 ---------- */
+.markdown-body ul > li::marker {
+    color: var(--md-accent);
+}
+
+.markdown-body ol > li::marker {
+    color: var(--md-accent);
+    font-weight: 600;
+}
