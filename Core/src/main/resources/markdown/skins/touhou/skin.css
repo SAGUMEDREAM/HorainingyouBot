@@ -107,9 +107,9 @@ body[data-skin="touhou"] table thead {
 }
 
 body[data-skin="touhou"] table th {
-    color: #8c4a2f;
+    color: #6f3a24;
     font-family: "STKaiti", "KaiTi", serif;
-    font-weight: 400;
+    font-weight: 600;
     border-bottom-color: #d3c6ae;
 }
 

@@ -26,6 +26,8 @@ body.markdown-body {
     max-width: 980px;
     box-sizing: border-box;
     background: #ffffff;
+    /* 图片会被缩放到聊天窗口宽度，字号比网页正文略大才能看清 */
+    font-size: 17px;
 }
 
 /* ---------- 中文排版 ---------- */
@@ -75,6 +77,7 @@ body.markdown-body {
 .markdown-body table th,
 .markdown-body table td {
     padding: 10px 16px;
+    font-size: 15px;
     border-left: none;
     border-right: none;
     overflow-wrap: anywhere;
@@ -289,8 +292,8 @@ body.markdown-body {
 .markdown-body pre code.hljs {
     background: transparent;
     padding: 0;
-    font-size: 13.5px;
-    line-height: 1.65;
+    font-size: 14px;
+    line-height: 1.7;
 }
 
 .markdown-body pre code {

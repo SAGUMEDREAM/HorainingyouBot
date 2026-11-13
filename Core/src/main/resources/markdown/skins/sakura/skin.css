@@ -149,7 +149,7 @@ body[data-skin="sakura"] h2 {
 
 body[data-skin="sakura"] .md-title {
     font-size: 34px;
-    color: #d95594;
+    color: #c73f82;
     border-bottom: none;
     padding-bottom: 0;
     text-shadow:
@@ -213,7 +213,7 @@ body[data-skin="sakura"] table thead {
 
 body[data-skin="sakura"] table th {
     background: transparent;
-    color: #a83f6d;
+    color: #8f3159;
     font-family: "CuteTitle", "PingFang SC", "Microsoft YaHei", sans-serif;
     font-weight: 400;
     border-bottom: 2px solid #ffc4da;
