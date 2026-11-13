@@ -35,4 +35,17 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 运行时数据（数据库、上传文件、缓存、生成产物） ###
+/run/
+/temp-otomad-creator/
 run/HuoZiYinShua-temp/�.wav
+
+### 管理面板前端 ###
+/Dashboard/frontend/node_modules/
+/Dashboard/frontend/dist/
+/Dashboard/frontend/.vite/
+/Dashboard/src/main/resources/static/dashboard/
+
+### 本地工具目录 ###
+/.workbuddy-ai/
