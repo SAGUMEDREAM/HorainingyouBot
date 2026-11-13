@@ -42,6 +42,8 @@ public class CommandDailyTasks implements CommandEntrypoint {
                             StringBuilder sb = new StringBuilder("每日任务：\n");
                             for (DailyTask task : DailyTask.values()) {
                                 sb.append("* ").append(task.displayName())
+                                        .append(" (").append(Math.min(view.progress(task), task.target()))
+                                        .append("/").append(task.target()).append(")")
                                         .append(" — 奖励 ").append(task.reward()).append(" 円 — ");
                                 if (view.isClaimed(task)) {
                                     sb.append("已领取");

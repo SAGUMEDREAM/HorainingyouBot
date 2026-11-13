@@ -5,7 +5,9 @@ import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.task.DailyTask;
 import cc.thonly.horainingyoubot.service.AuditLogger;
+import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,9 @@ public class CommandTransfer implements CommandEntrypoint {
 
     @Autowired
     AuditLogger auditLogger;
+
+    @Autowired
+    DailyTaskService dailyTaskService;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -57,6 +62,7 @@ public class CommandTransfer implements CommandEntrypoint {
                                 case SUCCESS -> {
                                     this.auditLogger.log("transfer", event,
                                             "to=" + target.getUserId() + ", amount=" + amount);
+                                    this.dailyTaskService.increment(event, DailyTask.TRANSFER);
                                     String targetName = target.getUsername() == null
                                             || target.getUsername().isBlank()
                                             ? String.valueOf(target.getUserId())

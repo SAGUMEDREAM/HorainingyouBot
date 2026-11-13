@@ -5,9 +5,12 @@ import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.shop.ItemEffect;
 import cc.thonly.horainingyoubot.data.shop.ShopInventory;
 import cc.thonly.horainingyoubot.data.shop.ShopItem;
+import cc.thonly.horainingyoubot.data.task.DailyTask;
 import cc.thonly.horainingyoubot.service.AuditLogger;
+import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.ShopService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
@@ -38,6 +41,9 @@ public class CommandShop implements CommandEntrypoint {
 
     @Autowired
     AuditLogger auditLogger;
+
+    @Autowired
+    DailyTaskService dailyTaskService;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -73,6 +79,7 @@ public class CommandShop implements CommandEntrypoint {
                                 case SUCCESS -> {
                                     this.auditLogger.log("shop-buy", event,
                                             "item=" + item.id() + ", price=" + price);
+                                    this.dailyTaskService.increment(event, DailyTask.SHOP);
                                     User updated = this.userManager.getOrCreate(event);
                                     MsgTool.reply(bot, event,
                                             "购买成功：%s（%s 円）\n当前拥有：%d 个\n当前余额：%s 円".formatted(
@@ -103,6 +110,10 @@ public class CommandShop implements CommandEntrypoint {
                         .append("，信仰折扣 ").append(discount).append("%）");
             }
             sb.append("（id：").append(item.id()).append("）\n");
+            ItemEffect effect = ItemEffect.byItemId(item.id());
+            if (effect != null) {
+                sb.append("    ").append(effect.hint()).append('\n');
+            }
             if (!item.description().isBlank()) {
                 sb.append("  ").append(item.description()).append('\n');
             }

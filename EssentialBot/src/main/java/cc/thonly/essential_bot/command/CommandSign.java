@@ -1,20 +1,24 @@
 package cc.thonly.essential_bot.command;
 
+import cc.thonly.essential_bot.view.custom.SignMilestone;
 import cc.thonly.essential_bot.view.custom.SignResult;
 import cc.thonly.essential_bot.view.custom.SignView;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
+import cc.thonly.horainingyoubot.data.achievement.Achievement;
 import cc.thonly.horainingyoubot.data.db.EconomyTransaction;
 import cc.thonly.horainingyoubot.data.shop.ShopInventory;
 import cc.thonly.horainingyoubot.data.task.DailyTask;
+import cc.thonly.horainingyoubot.service.AchievementService;
 import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import com.mikuac.shiro.common.utils.MsgUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -30,6 +34,9 @@ public class CommandSign implements CommandEntrypoint {
     @Autowired
     DailyTaskService dailyTaskService;
 
+    @Autowired
+    AchievementService achievementService;
+
     @Override
     public void registerCommand(Commands commands) {
         commands.registerCommand(
@@ -42,6 +49,8 @@ public class CommandSign implements CommandEntrypoint {
                             AtomicReference<SignResult> resultRef = new AtomicReference<>();
                             AtomicReference<Double> balanceRef = new AtomicReference<>(0.0);
                             AtomicBoolean doubleUsed = new AtomicBoolean(false);
+                            AtomicReference<SignMilestone> milestoneRef = new AtomicReference<>();
+                            AtomicReference<List<Achievement>> unlockedRef = new AtomicReference<>(List.of());
 
                             SignResult result = this.userManager.updateOrCreateAndGet(
                                     event,
@@ -54,6 +63,8 @@ public class CommandSign implements CommandEntrypoint {
                                                 signResult = signResult.withFinalReward(signResult.finalReward * 2);
                                                 doubleUsed.set(true);
                                             }
+                                            milestoneRef.set(SignMilestone.at(signResult.streak));
+                                            unlockedRef.set(this.achievementService.checkAndUnlock(user));
                                         }
                                         resultRef.set(signResult);
                                         return signResult;
@@ -66,6 +77,14 @@ public class CommandSign implements CommandEntrypoint {
                                                     signResult.finalReward,
                                                     EconomyTransaction.TYPE_SIGN,
                                                     "每日签到奖励"));
+                                            SignMilestone milestone = milestoneRef.get();
+                                            if (milestone != null) {
+                                                balanceRef.set(this.economyService.applyDeltaLocked(
+                                                        user,
+                                                        milestone.reward(),
+                                                        EconomyTransaction.TYPE_SIGN,
+                                                        "连签里程碑：" + milestone.label()));
+                                            }
                                         }
                                     });
 
@@ -85,6 +104,15 @@ public class CommandSign implements CommandEntrypoint {
                                 msg += "双倍签到卡已生效\n";
                             }
                             msg += "连续签到：" + result.streak + " 天\n";
+                            SignMilestone milestone = milestoneRef.get();
+                            if (milestone != null) {
+                                msg += "里程碑达成：" + milestone.label()
+                                        + "，额外奖励 " + milestone.reward() + " 円\n";
+                            }
+                            for (Achievement achievement : unlockedRef.get()) {
+                                msg += "解锁成就「" + achievement.displayName()
+                                        + "」，奖励 " + achievement.reward() + " 円\n";
+                            }
                             msg += "当前余额：" + EconomyService.formatAmount(balanceRef.get()) + " 円";
                             bot.sendMsg(event, msg, false);
                         })

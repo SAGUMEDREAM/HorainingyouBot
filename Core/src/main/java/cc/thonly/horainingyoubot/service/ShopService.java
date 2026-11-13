@@ -111,6 +111,10 @@ public class ShopService {
                 new ShopItem(ShopInventory.SIGN_DOUBLE, "双倍签到卡", "下一次签到奖励翻倍", 500, "SIGN_DOUBLE"));
         this.items.put(ShopInventory.WIFE_EXTRA,
                 new ShopItem(ShopInventory.WIFE_EXTRA, "额外抽老婆券", "当日抽老婆次数用完后额外抽一次", 200, "WIFE_EXTRA"));
+        this.items.put(ShopInventory.GACHA_TICKET,
+                new ShopItem(ShopInventory.GACHA_TICKET, "东方抽卡券", "东方角色抽卡时优先消耗", 150, "GACHA_TICKET"));
+        this.items.put(ShopInventory.TITLE_CYBER_RICH,
+                new ShopItem(ShopInventory.TITLE_CYBER_RICH, "赛博富婆称号卡", "使用后佩戴称号「赛博富婆」", 5000, "TITLE_CYBER_RICH"));
     }
 
     public List<ShopItem> items() {

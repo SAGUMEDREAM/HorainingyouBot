@@ -11,7 +11,11 @@ public class InternalCommands {
     @Autowired
     CommandAbout commandAbout;
     @Autowired
+    CommandAchievements commandAchievements;
+    @Autowired
     CommandAudit commandAudit;
+    @Autowired
+    CommandChatRank commandChatRank;
     @Autowired
     CommandCopyGroupMembers commandCopyGroupMembers;
     @Autowired
@@ -55,13 +59,17 @@ public class InternalCommands {
     @Autowired
     CommandUnmute commandUnmute;
     @Autowired
+    CommandUseItem commandUseItem;
+    @Autowired
     CommandUser commandUser;
     @Autowired
     CommandWholeMute commandWholeMute;
 
     public void accept(Commands commands) {
         commands.registerCommand(this.commandAbout);
+        commands.registerCommand(this.commandAchievements);
         commands.registerCommand(this.commandAudit);
+        commands.registerCommand(this.commandChatRank);
         commands.registerCommand(this.commandCopyGroupMembers);
         commands.registerCommand(this.commandDailyTasks);
         commands.registerCommand(this.commandDeop);
@@ -83,6 +91,7 @@ public class InternalCommands {
         commands.registerCommand(this.commandTree);
         commands.registerCommand(this.commandTransfer);
         commands.registerCommand(this.commandUnmute);
+        commands.registerCommand(this.commandUseItem);
         commands.registerCommand(this.commandUser);
         commands.registerCommand(this.commandWholeMute);
 
@@ -96,10 +105,13 @@ public class InternalCommands {
         commands.configureRoot("os", null, 5);
         commands.configureRoot("群功能", null, 3);
         commands.configureRoot("排行榜", GroupFeature.FUN.key(), 5);
+        commands.configureRoot("发言排行", GroupFeature.FUN.key(), 5);
         commands.configureRoot("转账", GroupFeature.ECONOMY.key(), 3);
         commands.configureRoot("我的流水", GroupFeature.ECONOMY.key(), 3);
         commands.configureRoot("商店", GroupFeature.ECONOMY.key(), 3);
+        commands.configureRoot("使用", GroupFeature.ECONOMY.key(), 2);
         commands.configureRoot("每日任务", GroupFeature.FUN.key(), 3);
         commands.configureRoot("领取", GroupFeature.FUN.key(), 3);
+        commands.configureRoot("成就", GroupFeature.FUN.key(), 3);
     }
 }

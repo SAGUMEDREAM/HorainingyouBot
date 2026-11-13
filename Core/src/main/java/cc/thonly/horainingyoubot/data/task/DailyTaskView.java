@@ -51,7 +51,7 @@ public class DailyTaskView {
     }
 
     public boolean isComplete(DailyTask task) {
-        return this.progress(task) >= 1;
+        return this.progress(task) >= Math.max(1, task.target());
     }
 
     public boolean isClaimed(DailyTask task) {

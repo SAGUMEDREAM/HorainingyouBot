@@ -5,15 +5,19 @@ import cc.thonly.horainingyoubot.data.CommandResult;
 import cc.thonly.horainingyoubot.data.PermissionLevel;
 import cc.thonly.horainingyoubot.data.db.Group;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.task.DailyTask;
 import cc.thonly.horainingyoubot.event.*;
 import cc.thonly.horainingyoubot.repository.GroupRepository;
 import cc.thonly.horainingyoubot.repository.UserRepository;
+import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.GroupManagerImpl;
 import cc.thonly.horainingyoubot.service.MessageFilterImpl;
 import cc.thonly.horainingyoubot.service.MessageHandlerImpl;
+import cc.thonly.horainingyoubot.service.MessageStatService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.DeferTask;
 import cc.thonly.horainingyoubot.util.LinkedMessage;
+import cc.thonly.horainingyoubot.util.TimeUtils;
 import com.mikuac.shiro.annotation.common.Shiro;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import com.mikuac.shiro.core.Bot;
@@ -69,7 +73,17 @@ public class CorePlugin extends BotPlugin {
     MessageFilterImpl messageFilter;
 
     @Autowired
+    MessageStatService messageStatService;
+
+    @Autowired
+    DailyTaskService dailyTaskService;
+
+    @Autowired
     cc.thonly.horainingyoubot.config.BotProperties botProperties;
+
+    /** 今日已完成「群内发言」任务的用户，避免每条消息都写库。 */
+    private final java.util.Set<Long> speakTaskDone = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private volatile java.time.LocalDate speakTaskDate = cc.thonly.horainingyoubot.util.TimeUtils.today();
 
     @Override
     public int onGroupPokeNotice(Bot bot, PokeNoticeEvent event) {
@@ -165,6 +179,10 @@ public class CorePlugin extends BotPlugin {
             if (group.isBanned() && !user.hasPermissionLevel(PermissionLevel.MODERATOR)) {
                 return MESSAGE_BLOCK;
             }
+            if (event.getUserId() != bot.getSelfId()) {
+                this.messageStatService.record(event.getGroupId(), event.getUserId());
+                this.recordSpeakTask(event);
+            }
         }
         if (user.isBanned()) {
             return MESSAGE_BLOCK;
@@ -220,6 +238,21 @@ public class CorePlugin extends BotPlugin {
 //            });
 //        }
         return MESSAGE_IGNORE;
+    }
+
+    private void recordSpeakTask(AnyMessageEvent event) {
+        java.time.LocalDate today = TimeUtils.today();
+        if (!today.equals(this.speakTaskDate)) {
+            this.speakTaskDate = today;
+            this.speakTaskDone.clear();
+        }
+        if (this.speakTaskDone.contains(event.getUserId())) {
+            return;
+        }
+        int progress = this.dailyTaskService.increment(event, DailyTask.SPEAK);
+        if (progress >= DailyTask.SPEAK.target()) {
+            this.speakTaskDone.add(event.getUserId());
+        }
     }
 
     private boolean isDevUser(Bot bot, AnyMessageEvent event) {

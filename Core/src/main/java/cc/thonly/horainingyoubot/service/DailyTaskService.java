@@ -36,6 +36,27 @@ public class DailyTaskService {
         return new DailyTaskView(user, user.getCustomData());
     }
 
+    /**
+     * 独立事务内推进任务进度，返回推进后的进度；用户不存在返回 -1。
+     *
+     * <p>用于「发言」这类高频事件：进度达到目标后调用方应自行缓存，避免重复写库。</p>
+     */
+    public int increment(AnyMessageEvent event, DailyTask task) {
+        return this.databaseWriter.write(() -> {
+            User user = this.userRepository.findById(event.getUserId()).orElse(null);
+            if (user == null) {
+                return -1;
+            }
+            DailyTaskView view = new DailyTaskView(user, user.getCustomData());
+            if (view.progress(task) >= task.target()) {
+                return view.progress(task);
+            }
+            view.increment(task);
+            this.userRepository.save(user);
+            return view.progress(task);
+        });
+    }
+
     /** 领取单个任务奖励；扣减、加钱、标记领取在同一个事务内完成。 */
     public ClaimResult claim(AnyMessageEvent event, DailyTask task) {
         return this.databaseWriter.write(() -> {

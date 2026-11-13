@@ -32,6 +32,7 @@ public class EconomyTransaction {
     public static final String TYPE_TRANSFER_IN = "TRANSFER_IN";
     public static final String TYPE_SHOP = "SHOP";
     public static final String TYPE_TASK = "TASK";
+    public static final String TYPE_ACHIEVEMENT = "ACHIEVEMENT";
     public static final String TYPE_WIFE_DUPLICATE = "WIFE_DUPLICATE";
     public static final String TYPE_JRRP = "JRRP";
     public static final String TYPE_FAITH_LEVEL = "FAITH_LEVEL";

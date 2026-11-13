@@ -10,6 +10,10 @@ public final class ShopInventory {
     public static final String SIGN_MAKEUP = "sign_makeup";
     public static final String SIGN_DOUBLE = "sign_double";
     public static final String WIFE_EXTRA = "wife_extra";
+    /** 东方角色抽卡券，抽卡时优先消耗。 */
+    public static final String GACHA_TICKET = "touhou_gacha_ticket";
+    /** 称号卡：使用后佩戴「赛博富婆」称号。 */
+    public static final String TITLE_CYBER_RICH = "title_cyber_rich";
 
     private static final String PREFIX = "shop.inventory.";
 
