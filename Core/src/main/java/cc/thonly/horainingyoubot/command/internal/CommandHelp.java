@@ -2,6 +2,7 @@ package cc.thonly.horainingyoubot.command.internal;
 
 import cc.thonly.horainingyoubot.browser.MarkdownImage;
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -317,7 +318,8 @@ public class CommandHelp implements CommandEntrypoint {
     private void sendOverviewImage(Bot bot, AnyMessageEvent event) {
         try {
             if (this.helpImage == null || this.helpImageVersion != this.commands.version()) {
-                MarkdownImage image = this.markdownImageFactory.render(this.buildOverviewMarkdown());
+                MarkdownImage image = this.markdownImageFactory.render(
+                        MarkdownScene.HELP.apply(this.buildOverviewMarkdown()));
                 this.helpImage = image.get();
                 this.helpImageVersion = this.commands.version();
             }

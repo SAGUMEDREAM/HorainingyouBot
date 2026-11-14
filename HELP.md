@@ -449,5 +449,15 @@ footer: 2026-11-14 自动生成
 
 不写 `skin` 时保持原有文档风格。带皮肤的图片使用 JPEG 输出以控制体积。
 
+固定页面由 `MarkdownScene` 统一套用预设，各命令不再自己拼 front matter：
+
+| 场景 | 使用页面 | 主题 / 皮肤 |
+|---|---|---|
+| `HELP` | `/help 图片`、`/tree` | 默认 |
+| `RANK` | `/排行榜` 图片版 | 赛博 |
+| `SIGN` | `/签到月历` 图片版 | 樱花 |
+| `GALLERY` | `/老婆图鉴` | 和风 |
+| `STATUS` | `/os` | 纸质 |
+
 所有前端资源（highlight.js、MathJax、Mermaid）都随 jar 打包在 classpath 中，
 不依赖外部 CDN；Mermaid 与 MathJax 只在内容真正用到时才注入，普通文档不会增加体积。

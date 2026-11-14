@@ -347,6 +347,14 @@ body.markdown-body {
     box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
 }
 
+/* 表格里的头像通常是 100px，按原始尺寸会把每行撑到近百像素，
+   图鉴这类十几行的页面整体过高，缩到 56px 后行高回到正常区间 */
+.markdown-body table td img {
+    max-height: 56px;
+    width: auto;
+    vertical-align: middle;
+}
+
 /* ---------- 行内代码 ---------- */
 .markdown-body code {
     font-variant-ligatures: none;

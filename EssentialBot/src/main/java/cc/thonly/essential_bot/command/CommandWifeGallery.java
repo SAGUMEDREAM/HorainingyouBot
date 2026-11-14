@@ -3,6 +3,7 @@ package cc.thonly.essential_bot.command;
 import cc.thonly.essential_bot.data.WifeData;
 import cc.thonly.essential_bot.service.WifeServiceImpl;
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -87,7 +88,8 @@ public class CommandWifeGallery implements CommandEntrypoint {
                             int page, int totalPages, int total) {
         try {
             byte[] image = this.markdownImageFactory.render(
-                    this.renderMarkdown(users, pageIds, page, totalPages, total)).get();
+                    MarkdownScene.GALLERY.apply(
+                            this.renderMarkdown(users, pageIds, page, totalPages, total))).get();
             MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
         } catch (Exception e) {
             log.warn("老婆图鉴图片生成失败，回退文本", e);

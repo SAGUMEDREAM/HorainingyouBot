@@ -192,6 +192,12 @@ body[data-skin="touhou"] .md-footer::after {
     white-space: nowrap;
 }
 
+/* 预设场景不写页脚文字时，也保留右下角签名 */
+body[data-skin="touhou"] .md-footer:empty {
+    display: flex;
+    justify-content: flex-end;
+}
+
 body[data-skin="touhou"] hr {
     height: 3px;
     background: linear-gradient(90deg, transparent, #b3392e, transparent);

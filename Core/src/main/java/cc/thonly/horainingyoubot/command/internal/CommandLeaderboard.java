@@ -1,6 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -117,38 +118,50 @@ public class CommandLeaderboard implements CommandEntrypoint {
                                 : user.getUsername(),
                         (a, b) -> a));
 
-        List<String> entries = new ArrayList<>(stats.size());
+        List<Entry> entries = new ArrayList<>(stats.size());
         int rank = 1;
         for (UserStats item : stats) {
             String name = names.getOrDefault(item.getUserId(), String.valueOf(item.getUserId()));
-            entries.add("%d. %s（%s） — %s".formatted(
-                    rank++, name, item.getUserId(), valueText.apply(item)));
+            entries.add(new Entry(rank++, name, item.getUserId(), valueText.apply(item)));
         }
         return new Board(title, entries);
     }
 
     private String text(Board board) {
         StringBuilder sb = new StringBuilder(board.title()).append('\n');
-        for (String entry : board.entries()) {
-            sb.append(entry).append('\n');
+        for (Entry entry : board.entries()) {
+            sb.append(entry.rank()).append(". ")
+                    .append(entry.name()).append('（').append(entry.userId()).append("） — ")
+                    .append(entry.value()).append('\n');
         }
         return sb.toString();
     }
 
     private void replyImage(Bot bot, AnyMessageEvent event, Board board) {
         try {
+            // 图片版用表格：第一列是连续排名，前端脚本会渲染成序号徽章。
+            // 之前把 "1. xxx" 塞进 "* " 列表项，会被解析成嵌套有序列表，渲染成「圆点 + 罗马数字」。
             List<String> markdown = new ArrayList<>();
             markdown.add("## " + board.title());
             markdown.add("");
-            for (String entry : board.entries()) {
-                markdown.add("* " + entry);
+            markdown.add("| 排名 | 成员 | QQ | 数值 |");
+            markdown.add("|---|---|---|---:|");
+            for (Entry entry : board.entries()) {
+                markdown.add("| " + entry.rank()
+                        + " | " + escapeCell(entry.name())
+                        + " | " + entry.userId()
+                        + " | " + escapeCell(entry.value()) + " |");
             }
-            byte[] image = this.markdownImageFactory.render(markdown).get();
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.RANK.apply(markdown)).get();
             MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
         } catch (Exception e) {
             log.warn("排行榜图片生成失败，回退文本", e);
             MsgTool.reply(bot, event, this.text(board));
         }
+    }
+
+    private static String escapeCell(String text) {
+        return text == null ? "" : text.replace("|", "\\|");
     }
 
     private static boolean isImage(String mode) {
@@ -167,6 +180,9 @@ public class CommandLeaderboard implements CommandEntrypoint {
         return value == null ? 0 : value;
     }
 
-    private record Board(String title, List<String> entries) {
+    private record Board(String title, List<Entry> entries) {
+    }
+
+    private record Entry(int rank, String name, long userId, String value) {
     }
 }

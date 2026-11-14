@@ -2,6 +2,7 @@ package cc.thonly.horainingyoubot.command.internal;
 
 import cc.thonly.horainingyoubot.browser.MarkdownImage;
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -32,7 +33,8 @@ public class CommandOS implements CommandEntrypoint {
                             BotStatus botStatus = new BotStatus();
                             CompletableFuture.supplyAsync(botStatus::getStatusMarkdown)
                                     .thenAccept(mdList -> {
-                                        MarkdownImage markdownImage = this.markdownImageFactory.render(mdList);
+                                        MarkdownImage markdownImage = this.markdownImageFactory.render(
+                                                MarkdownScene.STATUS.apply(mdList));
                                         MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(markdownImage.get()).build());
                                     });
                         })

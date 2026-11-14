@@ -2,6 +2,7 @@ package cc.thonly.horainingyoubot.command.internal;
 
 import cc.thonly.horainingyoubot.browser.MarkdownImage;
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.*;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import com.mikuac.shiro.common.utils.ArrayMsgUtils;
@@ -47,7 +48,7 @@ public class CommandTree implements CommandEntrypoint {
                                 output.add("* " + s);
                             }
 //                            System.out.println(output);
-                            MarkdownImage render = this.markdownImageFactory.render(output);
+                            MarkdownImage render = this.markdownImageFactory.render(MarkdownScene.HELP.apply(output));
                             MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(render.get()).build());
                         })
         );

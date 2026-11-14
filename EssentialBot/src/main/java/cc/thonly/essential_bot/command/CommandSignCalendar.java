@@ -2,6 +2,7 @@ package cc.thonly.essential_bot.command;
 
 import cc.thonly.essential_bot.view.custom.SignView;
 import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -101,7 +102,8 @@ public class CommandSignCalendar implements CommandEntrypoint {
 
     private void replyImage(Bot bot, AnyMessageEvent event, SignView view, YearMonth month) {
         try {
-            byte[] image = this.markdownImageFactory.render(this.renderMarkdown(view, month)).get();
+            byte[] image = this.markdownImageFactory.render(
+                    MarkdownScene.SIGN.apply(this.renderMarkdown(view, month))).get();
             MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
         } catch (Exception e) {
             log.warn("签到月历图片生成失败，回退文本", e);
