@@ -10,23 +10,28 @@ import com.microsoft.playwright.options.ScreenshotType;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 渲染链路冒烟测试（需要本机已安装 Chromium）。
+ * 渲染链路冒烟测试。
  *
- * <p>默认跳过，设置环境变量 {@code MARKDOWN_SMOKE=true} 后运行，
- * 生成三套主题与樱花皮肤的样例图到 {@code build/} 便于人工检查。</p>
+ * <p>有 Chromium 时默认执行，并把生成的图片导出到 {@code build/samples}、{@code build/callers}，
+ * 便于人工核对视觉效果；本机未安装 Chromium 时自动跳过。</p>
  */
 class MarkdownRenderSmokeTest {
+
+    private static final Path SAMPLE_DIR = Path.of("build", "samples");
+    private static final Path CALLER_DIR = Path.of("build", "callers");
 
     private static final String SAMPLE = """
             ## 本周概览
@@ -88,13 +93,9 @@ class MarkdownRenderSmokeTest {
 
     @Test
     void renderSampleToPng() throws Exception {
-        Assumptions.assumeTrue("true".equalsIgnoreCase(System.getenv("MARKDOWN_SMOKE")),
-                "设置环境变量 MARKDOWN_SMOKE=true 才执行渲染冒烟测试");
-
-        Files.createDirectories(Path.of("build"));
+        prepareOutput(SAMPLE_DIR);
         try (Playwright playwright = Playwright.create()) {
-            Browser browser = playwright.chromium().launch(
-                    new BrowserType.LaunchOptions().setHeadless(true));
+            Browser browser = launchOrSkip(playwright);
             try {
                 for (MarkdownTheme theme : MarkdownTheme.values()) {
                     renderToPng(browser, frontMatter(theme.key(), null) + SAMPLE,
@@ -120,22 +121,41 @@ class MarkdownRenderSmokeTest {
      */
     @Test
     void renderCallerRegression() throws Exception {
-        Assumptions.assumeTrue("true".equalsIgnoreCase(System.getenv("MARKDOWN_SMOKE")),
-                "设置环境变量 MARKDOWN_SMOKE=true 才执行渲染冒烟测试");
-
-        Path output = Path.of("build", "callers");
-        Files.createDirectories(output);
+        prepareOutput(CALLER_DIR);
 
         try (Playwright playwright = Playwright.create()) {
-            Browser browser = playwright.chromium().launch(
-                    new BrowserType.LaunchOptions().setHeadless(true));
+            Browser browser = launchOrSkip(playwright);
             try {
                 for (Map.Entry<String, String> entry : callerSamples().entrySet()) {
-                    renderCaller(browser, entry.getKey(), entry.getValue(), output);
+                    renderCaller(browser, entry.getKey(), entry.getValue(), CALLER_DIR);
                 }
             } finally {
                 browser.close();
             }
+        }
+    }
+
+    /** 清掉上一轮导出的图片，避免新旧产物混在一起影响核对。 */
+    private static void prepareOutput(Path directory) throws IOException {
+        if (Files.isDirectory(directory)) {
+            try (Stream<Path> files = Files.list(directory)) {
+                for (Path file : files.toList()) {
+                    Files.deleteIfExists(file);
+                }
+            }
+        }
+        Files.createDirectories(directory);
+    }
+
+    /** 本机没有安装 Chromium 时跳过测试，而不是让整个测试任务失败。 */
+    private static Browser launchOrSkip(Playwright playwright) {
+        try {
+            return playwright.chromium().launch(
+                    new BrowserType.LaunchOptions().setHeadless(true));
+        } catch (RuntimeException e) {
+            Assumptions.assumeTrue(false,
+                    "未检测到 Playwright Chromium，跳过图片渲染测试：" + e.getMessage());
+            return null;
         }
     }
 
@@ -522,7 +542,7 @@ class MarkdownRenderSmokeTest {
             options.setType(ScreenshotType.JPEG).setQuality(90);
         }
         byte[] image = page.locator("body").screenshot(options);
-        Files.write(Path.of("build", name + (skin ? ".jpg" : ".png")), image);
+        Files.write(SAMPLE_DIR.resolve(name + (skin ? ".jpg" : ".png")), image);
         assertTrue(image.length > 10_000);
         context.close();
     }
