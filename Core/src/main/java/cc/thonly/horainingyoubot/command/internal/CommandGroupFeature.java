@@ -1,5 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -11,7 +13,14 @@ import cc.thonly.horainingyoubot.data.view.GroupFeatureView;
 import cc.thonly.horainingyoubot.service.AuditLogger;
 import cc.thonly.horainingyoubot.service.GroupManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
+import com.mikuac.shiro.core.Bot;
+import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 群级功能开关命令。
@@ -24,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * <p>权限：群管理员或全局 MODERATOR。</p>
  */
+@Slf4j
 @Command
 public class CommandGroupFeature implements CommandEntrypoint {
 
@@ -32,6 +42,9 @@ public class CommandGroupFeature implements CommandEntrypoint {
 
     @Autowired
     AuditLogger auditLogger;
+
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -58,7 +71,7 @@ public class CommandGroupFeature implements CommandEntrypoint {
                             if (action == null || action.isBlank()
                                     || action.equalsIgnoreCase("列表")
                                     || action.equalsIgnoreCase("list")) {
-                                MsgTool.reply(bot, event, this.renderStatus(group));
+                                this.reply(bot, event, group);
                                 return;
                             }
 
@@ -87,6 +100,32 @@ public class CommandGroupFeature implements CommandEntrypoint {
                                     "已%s「%s」功能".formatted(enable ? "开启" : "关闭", feature.displayName()));
                         })
         );
+    }
+
+    private void reply(Bot bot, AnyMessageEvent event, Group group) {
+        String fallback = this.renderStatus(group);
+        try {
+            GroupFeatureView view = new GroupFeatureView(group, group.getCustomData());
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## 本群功能开关");
+            markdown.add("");
+            markdown.add("| 功能 | Key | 状态 |");
+            markdown.add("|---|---|---|");
+            for (GroupFeature feature : GroupFeature.values()) {
+                boolean enabled = view.isEnabled(feature.key());
+                markdown.add("| " + feature.displayName()
+                        + " | " + feature.key()
+                        + " | " + (enabled ? "开启" : "关闭")
+                        + " |");
+            }
+            markdown.add("");
+            markdown.add("> 用法：/群功能 开启|关闭 <功能名>");
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.STATUS.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("群功能图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
     }
 
     private String renderStatus(Group group) {

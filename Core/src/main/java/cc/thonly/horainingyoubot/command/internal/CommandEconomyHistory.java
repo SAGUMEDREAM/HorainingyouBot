@@ -1,5 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -7,9 +9,14 @@ import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.EconomyTransaction;
 import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
+import com.mikuac.shiro.core.Bot;
+import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -20,6 +27,7 @@ import java.util.List;
  * /我的流水 20
  * </pre>
  */
+@Slf4j
 @Command
 public class CommandEconomyHistory implements CommandEntrypoint {
 
@@ -27,6 +35,9 @@ public class CommandEconomyHistory implements CommandEntrypoint {
 
     @Autowired
     EconomyService economyService;
+
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -62,9 +73,38 @@ public class CommandEconomyHistory implements CommandEntrypoint {
                                 }
                                 sb.append('\n');
                             }
-                            MsgTool.reply(bot, event, sb.toString());
+                            this.reply(bot, event, history, sb.toString());
                         })
         );
+    }
+
+    private void reply(Bot bot, AnyMessageEvent event,
+                       List<EconomyTransaction> history, String fallback) {
+        try {
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## 最近 " + history.size() + " 条流水");
+            markdown.add("");
+            markdown.add("| 时间 | 类型 | 变动 | 余额 | 备注 |");
+            markdown.add("|---|---|---:|---:|---|");
+            for (EconomyTransaction transaction : history) {
+                String detail = transaction.getDetail() == null ? "" : transaction.getDetail().trim();
+                markdown.add("| " + transaction.getCreatedAt().format(TIME_FORMAT)
+                        + " | " + typeLabel(transaction.getType())
+                        + " | " + (transaction.getAmount() >= 0 ? "+" : "")
+                        + EconomyService.formatAmount(transaction.getAmount()) + " 円"
+                        + " | " + EconomyService.formatAmount(transaction.getBalanceAfter()) + " 円"
+                        + " | " + escapeCell(detail) + " |");
+            }
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.STATUS.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("经济流水图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
+    }
+
+    private static String escapeCell(String text) {
+        return text == null ? "" : text.replace("|", "\\|");
     }
 
     private static String typeLabel(String type) {

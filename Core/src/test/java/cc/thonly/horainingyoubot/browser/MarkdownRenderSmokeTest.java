@@ -114,7 +114,7 @@ class MarkdownRenderSmokeTest {
     }
 
     /**
-     * 13 个 Markdown 调用方的截图回归。
+     * Markdown 调用方的截图回归。
      *
      * <p>每段样例按调用方实际拼接的 Markdown 复刻（含长昵称、满行表格、头像列），
      * 用于确认字号放大到 18px、画布收窄到 880px 后没有横向溢出、单元格挤压或图片加载失败。</p>
@@ -482,15 +482,194 @@ class MarkdownRenderSmokeTest {
                 * /加入列表
                 """);
 
+        samples.put("daily-tasks", """
+                ## 每日任务
+
+                | 任务 | 进度 | 奖励 | 状态 |
+                |---|---|---:|---|
+                | 签到 | 1/1 | 100 円 | 已领取 |
+                | 参拜 | 2/3 | 120 円 | 可领取 |
+                | 发言 | 8/10 | 80 円 | 未完成 |
+                | 抽卡 | 0/1 | 60 円 | 未完成 |
+                | 商店消费 | 1/1 | 50 円 | 已领取 |
+                | 转账 | 0/1 | 50 円 | 未完成 |
+                | 排行榜 | 1/1 | 40 円 | 已领取 |
+                | 连续签到 | 7/7 | 200 円 | 已领取 |
+
+                > 已完成 5/8　领取：/领取 或 /领取 <任务名>
+                """);
+
+        samples.put("achievements", """
+                ## 成就
+
+                **已解锁 4/12**　当前称号：幻想乡常客
+
+                | 状态 | 成就 | 说明 | 奖励 |
+                |---|---|---|---:|
+                | ★ | 初次签到 | 完成第一次签到 | 已解锁 |
+                | ★ | 七日不断 | 连续签到 7 天 | 已解锁 |
+                | ★ | 初尝禁果 | 完成第一次抽卡 | 已解锁 |
+                | ★ | 赛博信徒 | 信仰等级达到 5 级 | 已解锁 |
+                | ☆ | 十连奇迹 | 一次十连抽到两个 SSR | 500 円 |
+                | ☆ | 一掷千金 | 累计消费 100000 円 | 800 円 |
+                | ☆ | 话痨 | 单日发言 100 条 | 300 円 |
+                | ☆ | 全图鉴 | 收集全部东方角色 | 2000 円 |
+
+                > 佩戴称号：/成就 佩戴 <成就名>
+                """);
+
+        samples.put("chat-rank", """
+                ## 本群今日发言排行
+
+                | 排名 | QQ | 发言 |
+                |---|---|---:|
+                | 1 | 10001 | 188 条 |
+                | 2 | 10002 | 156 条 |
+                | 3 | 10003 | 121 条 |
+                | 4 | 10004 | 98 条 |
+                | 5 | 10005 | 76 条 |
+                | 6 | 10006 | 65 条 |
+                | 7 | 10007 | 54 条 |
+                | 8 | 10008 | 43 条 |
+                | 9 | 10009 | 32 条 |
+                | 10 | 10010 | 21 条 |
+                """);
+
+        samples.put("economy-history", """
+                ## 最近 10 条流水
+
+                | 时间 | 类型 | 变动 | 余额 | 备注 |
+                |---|---|---:|---:|---|
+                | 11-15 09:12 | 签到 | +120 円 | 12,420 円 | 每日签到奖励 |
+                | 11-15 09:15 | 参拜 | -140 円 | 12,280 円 | 参拜神社 |
+                | 11-15 09:15 | 信仰升级 | +500 円 | 12,780 円 | 信仰升级 Lv.5 |
+                | 11-15 10:02 | 商店 | -800 円 | 11,980 円 | 补签卡 |
+                | 11-15 10:03 | 转出 | -2,000 円 | 9,980 円 | 转账给博丽灵梦 |
+                | 11-15 11:20 | 任务 | +200 円 | 10,180 円 | 每日任务奖励 |
+                | 11-15 12:00 | 御神签 | +30 円 | 10,210 円 | 重复御神签：大吉 |
+                | 11-15 13:44 | 东方抽卡 | -600 円 | 9,610 円 | 东方十连 |
+                | 11-15 13:44 | 重复老婆 | +90 円 | 9,700 円 | 东方抽卡重复返还 |
+                | 11-15 14:10 | 管理调整 | +1,000 円 | 10,700 円 | 测试补偿 |
+                """);
+
+        samples.put("shop", """
+                ## 商店
+
+                | 商品 | 价格 | 说明 |
+                |---|---:|---|
+                | 补签卡 | 800 円（原价 1000） | 补签一次漏签的日期　使用：/补签 |
+                | 双倍签到卡 | 1,200 円 | 下次签到奖励翻倍　使用：/签到 时自动消耗 |
+                | 抽老婆券 | 600 円 | 增加一次抽老婆机会　使用：/抽老婆 时自动消耗 |
+                | 东方抽卡券 | 500 円（原价 600） | 单抽时优先消耗　使用：/东方抽卡 |
+                | 改名卡 | 2,000 円 | 修改群名片　使用：/使用 改名卡 <新名字> |
+                | 护身符 | 1,500 円 | 下一次御神签必定大吉　使用：/使用 护身符 |
+
+                > 你的信仰等级折扣：20%
+
+                > 购买：/购买 <商品名>
+                """);
+
+        samples.put("group-feature", """
+                ## 本群功能开关
+
+                | 功能 | Key | 状态 |
+                |---|---|---|
+                | 抽老婆 | wife | 开启 |
+                | 老婆图鉴 | wife-gallery | 开启 |
+                | 点歌 | song | 关闭 |
+                | 宣发 | promotion | 开启 |
+                | 成语接龙 | idiom | 开启 |
+                | 东方抽卡 | gacha | 开启 |
+                | 东方图鉴 | gachabook | 开启 |
+                | 签到提醒 | sign-reminder | 关闭 |
+
+                > 用法：/群功能 开启|关闭 <功能名>
+                """);
+
+        samples.put("touhou-book", """
+                ## 东方图鉴
+
+                **已收集 14/40**
+
+                | 稀有度 | 已收集 | 总数 |
+                |---|---:|---:|
+                | N | 8 | 20 |
+                | R | 4 | 12 |
+                | SR | 2 | 6 |
+                | SSR | 0 | 2 |
+
+                ### 已收集
+
+                | 角色 | 数量 |
+                |---|---:|
+                | 博丽灵梦 | ×2 |
+                | 雾雨魔理沙 | ×1 |
+                | 十六夜咲夜 | ×3 |
+                | 帕秋莉·诺蕾姬 | ×1 |
+                | 魂魄妖梦 | ×1 |
+                | 西行寺幽幽子 | ×1 |
+                | 八云紫 | ×1 |
+                | 爱丽丝·玛格特罗伊德 | ×1 |
+                | 蕾米莉亚·斯卡雷特 | ×1 |
+                | 芙兰朵露·斯卡雷特 | ×1 |
+                | 射命丸文 | ×1 |
+                | 东风谷早苗 | ×1 |
+                | 比那名居天子 | ×1 |
+                | 永江衣玖 | ×1 |
+                """);
+
+        samples.put("fortune-collection", """
+                ## 御神签收藏
+
+                **已收集 6/10**
+
+                | 签文 | 状态 |
+                |---|---|
+                | 大凶 | 已收集 |
+                | 凶 | 已收集 |
+                | 小凶 | 未收集 |
+                | 空 | 已收集 |
+                | 末吉 | 未收集 |
+                | 吉 | 已收集 |
+                | 小吉 | 已收集 |
+                | 中吉 | 未收集 |
+                | 大吉 | 已收集 |
+                | 纯粹 | 未收集 |
+
+                > 每天发送 /jrrp 可收集新的签文
+                """);
+
+        samples.put("faith-status", """
+                ## 信仰状态
+
+                | 项目 | 数值 |
+                |---|---:|
+                | 当前信仰度 | 76 点 |
+                | 信仰等级 | Lv.5 |
+                | 累计参拜 | 128 次 |
+                | 今日参拜 | 2/3 |
+                | 连续参拜 | 12 天 |
+                | 御神签收集 | 6/10 |
+                """);
+
         // 固定页面走场景预设，回归时同时验证皮肤与内容的组合效果
-        Map<String, MarkdownScene> scenes = Map.of(
-                "help-overview", MarkdownScene.HELP,
-                "command-tree", MarkdownScene.HELP,
-                "leaderboard-balance", MarkdownScene.RANK,
-                "leaderboard-faith", MarkdownScene.RANK,
-                "sign-calendar", MarkdownScene.SIGN,
-                "wife-gallery", MarkdownScene.GALLERY,
-                "os-status", MarkdownScene.STATUS);
+        Map<String, MarkdownScene> scenes = new LinkedHashMap<>();
+        scenes.put("help-overview", MarkdownScene.HELP);
+        scenes.put("command-tree", MarkdownScene.HELP);
+        scenes.put("leaderboard-balance", MarkdownScene.RANK);
+        scenes.put("leaderboard-faith", MarkdownScene.RANK);
+        scenes.put("sign-calendar", MarkdownScene.SIGN);
+        scenes.put("wife-gallery", MarkdownScene.GALLERY);
+        scenes.put("os-status", MarkdownScene.STATUS);
+        scenes.put("daily-tasks", MarkdownScene.TASK);
+        scenes.put("achievements", MarkdownScene.ACHIEVEMENT);
+        scenes.put("chat-rank", MarkdownScene.RANK);
+        scenes.put("economy-history", MarkdownScene.STATUS);
+        scenes.put("shop", MarkdownScene.SHOP);
+        scenes.put("group-feature", MarkdownScene.STATUS);
+        scenes.put("touhou-book", MarkdownScene.GALLERY);
+        scenes.put("fortune-collection", MarkdownScene.GALLERY);
+        scenes.put("faith-status", MarkdownScene.GALLERY);
 
         Map<String, String> result = new LinkedHashMap<>();
         samples.forEach((name, markdown) -> {

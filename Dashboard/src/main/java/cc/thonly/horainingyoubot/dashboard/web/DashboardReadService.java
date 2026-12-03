@@ -1,5 +1,6 @@
 package cc.thonly.horainingyoubot.dashboard.web;
 
+import cc.thonly.horainingyoubot.cache.LocalCacheService;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.EconomyTransaction;
@@ -51,7 +52,8 @@ import java.util.Set;
 @Service
 public class DashboardReadService {
 
-    private static final long GROUP_CACHE_MILLIS = 30_000L;
+    private static final String REMOTE_GROUP_CACHE_KEY = "dashboard:remote-groups";
+    private static final Duration REMOTE_GROUP_TTL = Duration.ofSeconds(30);
 
     private final BotServiceImpl botService;
     private final UserManagerImpl userManager;
@@ -63,16 +65,15 @@ public class DashboardReadService {
     private final Commands commands;
     private final UserRepository userRepository;
     private final UserStatsRepository userStatsRepository;
+    private final LocalCacheService localCache;
 
-    private volatile GroupCache groupCache = new GroupCache(Map.of(), 0L);
+    /** 接口失败时沿用上一次成功结果，避免面板因 OneBot 抖动变成空白。 */
+    private volatile Map<Long, GroupInfoResp> lastKnownGroups = Map.of();
 
     private final CentralProcessor processor = new SystemInfo().getHardware().getProcessor();
     private long[] previousTicks = this.processor.getSystemCpuLoadTicks();
     private long lastCpuSampleAt;
     private double lastCpuLoad = -1;
-
-    private record GroupCache(Map<Long, GroupInfoResp> groups, long refreshedAt) {
-    }
 
     public DashboardReadService(BotServiceImpl botService,
                                 UserManagerImpl userManager,
@@ -83,7 +84,8 @@ public class DashboardReadService {
                                 DatabaseWriter databaseWriter,
                                 Commands commands,
                                 UserRepository userRepository,
-                                UserStatsRepository userStatsRepository) {
+                                UserStatsRepository userStatsRepository,
+                                LocalCacheService localCache) {
         this.botService = botService;
         this.userManager = userManager;
         this.groupManager = groupManager;
@@ -94,6 +96,7 @@ public class DashboardReadService {
         this.commands = commands;
         this.userRepository = userRepository;
         this.userStatsRepository = userStatsRepository;
+        this.localCache = localCache;
     }
 
     // ------------------------------------------------------------------
@@ -248,16 +251,16 @@ public class DashboardReadService {
     }
 
     /** 远端群列表缓存 30 秒，避免每翻一页就打一次 OneBot 接口。 */
+    @SuppressWarnings("unchecked")
     private Map<Long, GroupInfoResp> remoteGroups() {
-        GroupCache current = this.groupCache;
-        long now = System.currentTimeMillis();
-        if (now - current.refreshedAt() < GROUP_CACHE_MILLIS) {
-            return current.groups();
+        Object cached = this.localCache.get(REMOTE_GROUP_CACHE_KEY);
+        if (cached instanceof Map<?, ?>) {
+            return (Map<Long, GroupInfoResp>) cached;
         }
         synchronized (this) {
-            current = this.groupCache;
-            if (now - current.refreshedAt() < GROUP_CACHE_MILLIS) {
-                return current.groups();
+            cached = this.localCache.get(REMOTE_GROUP_CACHE_KEY);
+            if (cached instanceof Map<?, ?>) {
+                return (Map<Long, GroupInfoResp>) cached;
             }
             Map<Long, GroupInfoResp> fetched = new LinkedHashMap<>();
             Bot bot = this.botService.firstBot().orElse(null);
@@ -271,13 +274,16 @@ public class DashboardReadService {
                             }
                         }
                     }
+                    this.lastKnownGroups = Collections.unmodifiableMap(fetched);
                 } catch (Throwable ignored) {
-                    // 接口不可用时沿用旧缓存内容
-                    fetched.putAll(current.groups());
+                    // 接口不可用时沿用上一次成功结果
+                    fetched.putAll(this.lastKnownGroups);
                 }
+            } else {
+                fetched.putAll(this.lastKnownGroups);
             }
             Map<Long, GroupInfoResp> snapshot = Collections.unmodifiableMap(fetched);
-            this.groupCache = new GroupCache(snapshot, now);
+            this.localCache.set(REMOTE_GROUP_CACHE_KEY, snapshot, REMOTE_GROUP_TTL);
             return snapshot;
         }
     }

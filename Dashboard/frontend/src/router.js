@@ -12,6 +12,8 @@ import ConfigView from './views/ConfigView.vue'
 import AuditView from './views/AuditView.vue'
 import LogsView from './views/LogsView.vue'
 import OpsView from './views/OpsView.vue'
+import TextRulesView from './views/TextRulesView.vue'
+import CacheView from './views/CacheView.vue'
 
 const routes = [
   { path: '/login', name: 'login', component: LoginView, meta: { title: '登录' } },
@@ -26,6 +28,8 @@ const routes = [
       { path: 'commands', name: 'commands', component: CommandsView, meta: { title: '命令列表' } },
       { path: 'economy', name: 'economy', component: EconomyView, meta: { title: '经济流水' } },
       { path: 'config', name: 'config', component: ConfigView, meta: { title: '配置文件' } },
+      { path: 'text-rules', name: 'text-rules', component: TextRulesView, meta: { title: '文本规则' } },
+      { path: 'cache', name: 'cache', component: CacheView, meta: { title: '本地缓存' } },
       { path: 'audit', name: 'audit', component: AuditView, meta: { title: '审计日志' } },
       { path: 'logs', name: 'logs', component: LogsView, meta: { title: '实时日志' } },
       { path: 'ops', name: 'ops', component: OpsView, meta: { title: '备份与运维' } }

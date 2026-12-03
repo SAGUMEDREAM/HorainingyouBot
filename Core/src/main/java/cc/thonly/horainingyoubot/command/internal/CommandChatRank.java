@@ -1,5 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -9,8 +11,13 @@ import cc.thonly.horainingyoubot.service.DailyTaskService;
 import cc.thonly.horainingyoubot.service.MessageStatService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
+import com.mikuac.shiro.core.Bot;
+import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -22,6 +29,7 @@ import java.util.List;
  * /发言排行 月 全局    全部群本月
  * </pre>
  */
+@Slf4j
 @Command
 public class CommandChatRank implements CommandEntrypoint {
 
@@ -33,6 +41,9 @@ public class CommandChatRank implements CommandEntrypoint {
 
     @Autowired
     DailyTaskService dailyTaskService;
+
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -78,7 +89,7 @@ public class CommandChatRank implements CommandEntrypoint {
                                         .append(entry.userId())
                                         .append(" — ").append(entry.count()).append(" 条\n");
                             }
-                            MsgTool.reply(bot, event, sb.toString().trim());
+                            this.reply(bot, event, title, entries, sb.toString().trim());
 
                             this.userManager.updateOrCreateAndGet(event, user -> {
                                 this.dailyTaskService.incrementLocked(user, DailyTask.RANK);
@@ -86,6 +97,26 @@ public class CommandChatRank implements CommandEntrypoint {
                             });
                         })
         );
+    }
+
+    private void reply(Bot bot, AnyMessageEvent event, String title,
+                       List<MessageStatService.RankEntry> entries, String fallback) {
+        try {
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## " + title);
+            markdown.add("");
+            markdown.add("| 排名 | QQ | 发言 |");
+            markdown.add("|---|---|---:|");
+            int rank = 1;
+            for (MessageStatService.RankEntry entry : entries) {
+                markdown.add("| " + rank++ + " | " + entry.userId() + " | " + entry.count() + " 条 |");
+            }
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.RANK.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("发言排行图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
     }
 
     private static MessageStatService.Period parsePeriod(String input) {

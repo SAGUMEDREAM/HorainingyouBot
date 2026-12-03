@@ -19,7 +19,13 @@ public enum MarkdownScene {
     /** 图鉴与收集类：和风。 */
     GALLERY(MarkdownSkin.TOUHOU),
     /** 运行状态与统计报表：纸质。 */
-    STATUS(MarkdownTheme.PAPER, MarkdownSkin.DEFAULT);
+    STATUS(MarkdownTheme.PAPER, MarkdownSkin.DEFAULT),
+    /** 每日任务与进度清单：樱花。 */
+    TASK(MarkdownSkin.SAKURA),
+    /** 成就与称号：和风。 */
+    ACHIEVEMENT(MarkdownSkin.TOUHOU),
+    /** 商店与道具列表：樱花。 */
+    SHOP(MarkdownSkin.SAKURA);
 
     private final MarkdownTheme theme;
     private final MarkdownSkin skin;

@@ -68,6 +68,8 @@ const menuOptions = [
   { label: '命令列表', key: 'commands' },
   { label: '经济流水', key: 'economy' },
   { label: '配置文件', key: 'config' },
+  { label: '文本规则', key: 'text-rules' },
+  { label: '本地缓存', key: 'cache' },
   { label: '审计日志', key: 'audit' },
   { label: '实时日志', key: 'logs' },
   { label: '备份与运维', key: 'ops' }

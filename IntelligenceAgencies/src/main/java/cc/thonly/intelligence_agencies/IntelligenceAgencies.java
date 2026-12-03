@@ -9,10 +9,13 @@ import cc.thonly.horainingyoubot.core.EveryEvents;
 import cc.thonly.horainingyoubot.plugin.BotPlugin;
 import cc.thonly.horainingyoubot.plugin.PluginContext;
 import cc.thonly.horainingyoubot.data.db.User;
+import cc.thonly.horainingyoubot.data.TextListCategory;
 import cc.thonly.horainingyoubot.data.feature.GroupFeature;
 import cc.thonly.horainingyoubot.event.internal.EventResult;
 import cc.thonly.intelligence_agencies.data.CollectCache;
 import cc.thonly.intelligence_agencies.repository.CollectCacheRepository;
+import cc.thonly.horainingyoubot.service.LegacyTextListMigrator;
+import cc.thonly.horainingyoubot.service.TextListService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.*;
 import com.mikuac.shiro.core.Bot;
@@ -51,18 +54,32 @@ public class IntelligenceAgencies implements BotPlugin {
     CollectCacheRepository collectCacheRepository;
 
     @Autowired
+    TextListService textListService;
+
+    @Autowired
+    LegacyTextListMigrator legacyTextListMigrator;
+
+    @Autowired
     BotProperties botProperties;
 
-    final Path keywordPath = Path.of("./data/collect_keyword.txt");
-    final Path targetGroup = Path.of("./data/forward_target_group.txt");
-    final Path blacklistGroup = Path.of("./data/forward_blacklist_group.txt");
+    // 旧版 txt 仅用于首次启动迁移，迁移后会被改名为 *.migrated
+    final Path legacyKeywordPath = Path.of("./data/collect_keyword.txt");
+    final Path legacyTargetGroupPath = Path.of("./data/forward_target_group.txt");
+    final Path legacyBlacklistGroupPath = Path.of("./data/forward_blacklist_group.txt");
     // 修复：配置列表会被命令线程重载、事件线程遍历，普通 ArrayList 会抛 CME
     final List<Long> collectGroupIds = new CopyOnWriteArrayList<>();
     final List<Long> blacklistGroups = new CopyOnWriteArrayList<>();
     final List<String> keywords = new CopyOnWriteArrayList<>();
+    /** 面板修改后最多 30 秒同步到内存配置。 */
+    private static final long CONFIG_RELOAD_INTERVAL_MILLIS = 30_000L;
+    private volatile long lastConfigReloadAt;
 
     @Override
     public void onLoad(PluginContext context) {
+        this.legacyTextListMigrator.migrate(this.legacyKeywordPath, TextListCategory.INTELLIGENCE_KEYWORD);
+        this.legacyTextListMigrator.migrate(this.legacyTargetGroupPath, TextListCategory.INTELLIGENCE_TARGET_GROUP);
+        this.legacyTextListMigrator.migrate(this.legacyBlacklistGroupPath,
+                TextListCategory.INTELLIGENCE_BLACKLIST_GROUP);
         this.reloadConfig();
         this.registerCommands(this.commands);
         this.registerEvents();
@@ -77,6 +94,7 @@ public class IntelligenceAgencies implements BotPlugin {
         EveryEvents.RECEIVE_ANY_REPLY.register(event -> {
             Bot bot = event.getBot();
             AnyMessageEvent anyMessageEvent = event.getEvent();
+            this.maybeReloadConfig();
             User user = this.userManager.getOrCreate(anyMessageEvent);
             if (!user.hasPermissionLevel(2)) {
                 return EventResult.PASS;
@@ -129,30 +147,36 @@ public class IntelligenceAgencies implements BotPlugin {
         this.keywords.clear();
         this.collectGroupIds.clear();
         this.blacklistGroups.clear();
-        TxtConfig.createIfNoExist(this.keywordPath);
-        TxtConfig.read(this.keywordPath, this.keywords::add);
-        TxtConfig.createIfNoExist(this.targetGroup);
-        TxtConfig.read(this.targetGroup, line -> {
-            line = line.trim();
-            if (!line.isEmpty()) {
-                try {
-                    this.collectGroupIds.add(Long.parseLong(line));
-                } catch (NumberFormatException e) {
-                    log.warn("宣发目标群配置包含非法行，已忽略：{}", line);
-                }
+        this.keywords.addAll(this.textListService.values(TextListCategory.INTELLIGENCE_KEYWORD));
+        for (String line : this.textListService.values(TextListCategory.INTELLIGENCE_TARGET_GROUP)) {
+            try {
+                this.collectGroupIds.add(Long.parseLong(line.trim()));
+            } catch (NumberFormatException e) {
+                log.warn("宣发目标群配置包含非法行，已忽略：{}", line);
             }
-        });
-        TxtConfig.createIfNoExist(this.blacklistGroup);
-        TxtConfig.read(this.blacklistGroup, line -> {
-            line = line.trim();
-            if (!line.isEmpty()) {
-                try {
-                    this.blacklistGroups.add(Long.parseLong(line));
-                } catch (NumberFormatException e) {
-                    log.warn("宣发黑名单配置包含非法行，已忽略：{}", line);
-                }
+        }
+        for (String line : this.textListService.values(TextListCategory.INTELLIGENCE_BLACKLIST_GROUP)) {
+            try {
+                this.blacklistGroups.add(Long.parseLong(line.trim()));
+            } catch (NumberFormatException e) {
+                log.warn("宣发黑名单配置包含非法行，已忽略：{}", line);
             }
-        });
+        }
+        this.lastConfigReloadAt = System.currentTimeMillis();
+    }
+
+    /** 强制从数据库重新读取，供 /重载宣发配置 使用。 */
+    public void forceReloadConfig() {
+        this.textListService.invalidate(TextListCategory.INTELLIGENCE_KEYWORD);
+        this.textListService.invalidate(TextListCategory.INTELLIGENCE_TARGET_GROUP);
+        this.textListService.invalidate(TextListCategory.INTELLIGENCE_BLACKLIST_GROUP);
+        this.reloadConfig();
+    }
+
+    private void maybeReloadConfig() {
+        if (System.currentTimeMillis() - this.lastConfigReloadAt >= CONFIG_RELOAD_INTERVAL_MILLIS) {
+            this.reloadConfig();
+        }
     }
 
     
@@ -167,7 +191,7 @@ public class IntelligenceAgencies implements BotPlugin {
                             if (groupId == null) {
                                 return;
                             }
-                            TxtConfig.writeLine(this.blacklistGroup, groupId);
+                            this.textListService.add(TextListCategory.INTELLIGENCE_BLACKLIST_GROUP, groupId);
                             this.reloadConfig();
                             bot.sendMsg(event, "已将%s加入到广播黑名单中".formatted(groupId), false);
                         })
@@ -215,7 +239,7 @@ public class IntelligenceAgencies implements BotPlugin {
                 CommandNode.createRoot("重载宣发配置")
                         .withPermissionLevel(2)
                         .withExecutor((bot, event, args) -> {
-                            this.reloadConfig();
+                            this.forceReloadConfig();
                             bot.sendMsg(event, "重载完成", false);
                         })
         );
@@ -230,6 +254,7 @@ public class IntelligenceAgencies implements BotPlugin {
         if (event.getUserId() == bot.getSelfId()) {
             return;
         }
+        this.maybeReloadConfig();
         if (this.collectGroupIds.isEmpty()) {
             return;
         }

@@ -1,5 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -10,10 +12,14 @@ import cc.thonly.horainingyoubot.data.db.User;
 import cc.thonly.horainingyoubot.service.AchievementService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -25,6 +31,7 @@ import java.util.Set;
  * /成就 取消
  * </pre>
  */
+@Slf4j
 @Command
 public class CommandAchievements implements CommandEntrypoint {
 
@@ -33,6 +40,9 @@ public class CommandAchievements implements CommandEntrypoint {
 
     @Autowired
     UserManagerImpl userManager;
+
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -69,6 +79,35 @@ public class CommandAchievements implements CommandEntrypoint {
         User user = this.userManager.getOrCreate(event);
         Set<String> unlocked = this.achievementService.unlockedIds(user.getUserId());
         String title = user.getCustomData().get(PlayerDataKeys.TITLE, String.class);
+        String fallback = this.text(unlocked, title);
+        try {
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## 成就");
+            markdown.add("");
+            markdown.add("**已解锁 " + unlocked.size() + "/" + Achievement.values().length + "**"
+                    + (title == null || title.isBlank() ? "" : "　当前称号：" + title));
+            markdown.add("");
+            markdown.add("| 状态 | 成就 | 说明 | 奖励 |");
+            markdown.add("|---|---|---|---:|");
+            for (Achievement achievement : Achievement.values()) {
+                boolean done = unlocked.contains(achievement.id());
+                markdown.add("| " + (done ? "★" : "☆")
+                        + " | " + achievement.displayName()
+                        + " | " + escapeCell(achievement.description())
+                        + " | " + (done ? "已解锁" : achievement.reward() + " 円")
+                        + " |");
+            }
+            markdown.add("");
+            markdown.add("> 佩戴称号：/成就 佩戴 <成就名>");
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.ACHIEVEMENT.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("成就图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
+    }
+
+    private String text(Set<String> unlocked, String title) {
         StringBuilder sb = new StringBuilder("成就（%d/%d）".formatted(unlocked.size(), Achievement.values().length));
         if (title != null && !title.isBlank()) {
             sb.append("　当前称号：").append(title);
@@ -83,7 +122,11 @@ public class CommandAchievements implements CommandEntrypoint {
             sb.append('\n');
         }
         sb.append("\n佩戴称号：/成就 佩戴 <成就名>");
-        MsgTool.reply(bot, event, sb.toString());
+        return sb.toString();
+    }
+
+    private static String escapeCell(String text) {
+        return text == null ? "" : text.replace("|", "\\|");
     }
 
     private void equip(Bot bot, AnyMessageEvent event, String input) {

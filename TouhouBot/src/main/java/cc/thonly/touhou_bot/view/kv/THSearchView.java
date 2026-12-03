@@ -25,6 +25,9 @@ public class THSearchView {
             if (!body.has("results")) {
                 body.add("results", new JsonArray());
             }
+            if (!body.has("schema")) {
+                body.addProperty("schema", 0);
+            }
         } else {
             throw new IllegalStateException("THSearchView requires JsonObject");
         }
@@ -32,6 +35,15 @@ public class THSearchView {
 
     private JsonObject obj() {
         return (JsonObject) this.jsonElement;
+    }
+
+    /** 缓存数据结构版本；数据源切换后旧缓存会因版本不匹配自动失效。 */
+    public int getSchema() {
+        return this.obj().has("schema") ? this.obj().get("schema").getAsInt() : 0;
+    }
+
+    public void setSchema(int schema) {
+        this.obj().addProperty("schema", schema);
     }
 
 

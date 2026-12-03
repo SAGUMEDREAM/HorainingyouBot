@@ -1,5 +1,7 @@
 package cc.thonly.touhou_bot.command;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -16,10 +18,13 @@ import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
 import cc.thonly.touhou_bot.gacha.TouhouGachaService;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +38,7 @@ import java.util.Map;
  * /东方图鉴        查看收集进度
  * </pre>
  */
+@Slf4j
 @Command
 public class CommandTouhouGacha implements CommandEntrypoint {
 
@@ -47,6 +53,9 @@ public class CommandTouhouGacha implements CommandEntrypoint {
 
     @Autowired
     AchievementService achievementService;
+
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
 
     @Override
     public void registerCommand(Commands commands) {
@@ -143,6 +152,50 @@ public class CommandTouhouGacha implements CommandEntrypoint {
     private void showCollection(Bot bot, AnyMessageEvent event) {
         User user = this.userManager.getOrCreate(event);
         Map<String, Object> collection = collectionOf(user);
+        String fallback = this.collectionText(collection);
+        try {
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## 东方图鉴");
+            markdown.add("");
+            markdown.add("**已收集 " + collection.size() + "/"
+                    + TouhouGachaService.totalCharacters() + "**");
+            markdown.add("");
+            markdown.add("| 稀有度 | 已收集 | 总数 |");
+            markdown.add("|---|---:|---:|");
+            for (TouhouGachaService.Rarity rarity : TouhouGachaService.Rarity.values()) {
+                long owned = TouhouGachaService.pool().stream()
+                        .filter(character -> character.rarity() == rarity
+                                && collection.containsKey(character.name()))
+                        .count();
+                long total = TouhouGachaService.pool().stream()
+                        .filter(character -> character.rarity() == rarity)
+                        .count();
+                markdown.add("| " + rarity.label() + " | " + owned + " | " + total + " |");
+            }
+            markdown.add("");
+            markdown.add("### 已收集");
+            markdown.add("");
+            if (collection.isEmpty()) {
+                markdown.add("> 还没有收集到角色，发送 /东方抽卡 试试");
+            } else {
+                markdown.add("| 角色 | 数量 |");
+                markdown.add("|---|---:|");
+                for (TouhouGachaService.Character character : TouhouGachaService.pool()) {
+                    if (collection.containsKey(character.name())) {
+                        markdown.add("| " + character.name()
+                                + " | ×" + number(collection.get(character.name())) + " |");
+                    }
+                }
+            }
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.GALLERY.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("东方图鉴图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
+    }
+
+    private String collectionText(Map<String, Object> collection) {
         StringBuilder sb = new StringBuilder("东方图鉴：%d/%d\n"
                 .formatted(collection.size(), TouhouGachaService.totalCharacters()));
         for (TouhouGachaService.Rarity rarity : TouhouGachaService.Rarity.values()) {
@@ -167,7 +220,7 @@ public class CommandTouhouGacha implements CommandEntrypoint {
                 }
             }
         }
-        MsgTool.reply(bot, event, sb.toString().trim());
+        return sb.toString().trim();
     }
 
     @SuppressWarnings("unchecked")

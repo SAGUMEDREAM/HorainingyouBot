@@ -83,6 +83,8 @@ subprojects {
         implementation 'org.jetbrains.kotlinx:kotlinx-datetime:0.5.0'
         implementation 'com.soywiz.korge:korge-core:6.0.0-beta4'
         implementation 'com.google.guava:guava:32.0.1-jre'
+        // 本地缓存：替代 Guava Cache，支持按条目 TTL、容量淘汰与命中统计
+        implementation 'com.github.ben-manes.caffeine:caffeine:3.3.1'
         implementation 'org.ow2.asm:asm-tree:9.4'
         implementation 'org.ow2.asm:asm-commons:9.4'
         implementation 'org.ow2.asm:asm-util:9.4'

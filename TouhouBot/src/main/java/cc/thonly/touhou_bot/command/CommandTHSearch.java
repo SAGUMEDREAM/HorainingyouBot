@@ -5,31 +5,28 @@ import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
 import cc.thonly.horainingyoubot.command.Commands;
 import cc.thonly.horainingyoubot.data.db.JsonData;
-import cc.thonly.touhou_bot.data.THSearchResult;
-import cc.thonly.touhou_bot.sheet.SheetYears;
-import cc.thonly.touhou_bot.view.kv.THSearchView;
 import cc.thonly.horainingyoubot.repository.JsonDataRepository;
 import cc.thonly.horainingyoubot.service.JsonDataService;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import cc.thonly.touhou_bot.data.THSearchResult;
+import cc.thonly.touhou_bot.sheet.ThonlyActivityClient;
+import cc.thonly.touhou_bot.view.kv.THSearchView;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
-import lombok.extern.slf4j.Slf4j;
+import com.google.gson.JsonObject;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.google.gson.*;
 
-import java.net.http.*;
-import java.net.URI;
-import java.time.Duration;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
-@Slf4j
 @Command
 public class CommandTHSearch implements CommandEntrypoint {
     private static final long CACHE_DURATION = 12 * 60 * 60 * 1000L;
-
-    private static final HttpClient HTTP = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    /** 数据源从 Google Sheets 切换到 thonly.cc/excel 后，旧缓存自动失效。 */
+    private static final int CACHE_SCHEMA = 2;
 
     @Autowired
     JsonDataService jsonDataService;
@@ -59,24 +56,33 @@ public class CommandTHSearch implements CommandEntrypoint {
 
                             long now = System.currentTimeMillis();
 
-                            // 强制重载
-                            if (reload) {
-                                view.setTimestamp(0);
-                                view.setResult(Collections.emptyList());
-                                needSave = true;
-                            }
-
                             List<THSearchResult> results;
+                            List<THSearchResult> previous = view.getResults();
+                            boolean cacheValid = !reload
+                                    && view.getSchema() == CACHE_SCHEMA
+                                    && now - view.getTimestamp() < CACHE_DURATION;
 
                             // 使用缓存
-                            if (now - view.getTimestamp() < CACHE_DURATION) {
-                                results = view.getResults();
+                            if (cacheValid) {
+                                results = previous;
                             }
                             // 刷新缓存
                             else {
-                                results = fetchAllResults();
+                                ThonlyActivityClient.FetchResult fetched = ThonlyActivityClient.fetchAll();
+                                if (!fetched.available()) {
+                                    // 站点暂时不可用时优先沿用上一份缓存，避免搜索功能完全不可用
+                                    if (!previous.isEmpty()) {
+                                        bot.sendMsg(event, "活动数据源暂时不可用，使用上次缓存结果。", false);
+                                        sendSearchResults(bot, event, previous, keyword, historyMode);
+                                    } else {
+                                        bot.sendMsg(event, "活动数据源暂时不可用，请稍后再试。", false);
+                                    }
+                                    return;
+                                }
+                                results = fetched.results();
                                 view.setTimestamp(now);
                                 view.setResult(results);
+                                view.setSchema(CACHE_SCHEMA);
                                 needSave = true;
                             }
 
@@ -88,6 +94,7 @@ public class CommandTHSearch implements CommandEntrypoint {
                                     THSearchView fresh = data.getView(THSearchView::new);
                                     fresh.setTimestamp(finalTimestamp);
                                     fresh.setResult(finalResults);
+                                    fresh.setSchema(CACHE_SCHEMA);
                                 });
                             }
 
@@ -103,98 +110,6 @@ public class CommandTHSearch implements CommandEntrypoint {
         return data;
     }
 
-    private List<THSearchResult> fetchAllResults() {
-        long now = System.currentTimeMillis();
-        List<THSearchResult> all = new ArrayList<>();
-
-        for (String url : SheetYears.THONLY_SHEETS_API) {
-            HttpResponse<String> response = null;
-
-            try {
-                String cleanUrl = url
-                        .replace("&amp;", "&")
-                        .replace(" ", "%20");
-
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(cleanUrl))
-                        .timeout(Duration.ofSeconds(15))
-                        .header("Accept", "application/json")
-                        .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36")
-                        .GET()
-                        .build();
-
-                response = HTTP.send(request, HttpResponse.BodyHandlers.ofString());
-
-                if (response.statusCode() != 200) {
-                    log.error("THSearch API failed: status={} body={}",
-                            response.statusCode(),
-                            response.body());
-                    continue;
-                }
-
-                String body = response.body();
-                if (body == null || !body.trim().startsWith("{")) {
-                    log.error("Invalid JSON response: {}", body);
-                    continue;
-                }
-
-                JsonObject json = JsonParser.parseString(body).getAsJsonObject();
-                all.addAll(parseApiData(json, now));
-
-            } catch (Exception e) {
-                log.error("Error in THSearch API. url={}", url, e);
-            }
-        }
-
-        return all;
-    }
-
-    private List<THSearchResult> parseApiData(JsonObject data, long nowTimestamp) {
-
-        List<THSearchResult> results = new ArrayList<>();
-
-        JsonArray ranges = data.has("valueRanges")
-                ? data.getAsJsonArray("valueRanges")
-                : new JsonArray();
-
-        for (JsonElement rangeEl : ranges) {
-            JsonObject range = rangeEl.getAsJsonObject();
-            JsonArray values = range.has("values")
-                    ? range.getAsJsonArray("values")
-                    : new JsonArray();
-
-            for (JsonElement rowEl : values) {
-                JsonArray item = rowEl.getAsJsonArray();
-                if (item.size() < 5) continue;
-
-                try {
-                    String status = item.get(0).getAsString();
-                    String name = item.get(1).getAsString();
-                    String area = item.get(2).getAsString();
-                    String time = item.get(3).getAsString();
-                    String group = item.get(4).getAsString();
-
-                    long ts = ("暂无".equals(time) || time == null)
-                            ? nowTimestamp + 8000
-                            : parseTime(time);
-
-                    if ("取消".equals(status)) {
-                        name += "(已取消)";
-                    }
-
-                    results.add(new THSearchResult(
-                            status, name, area, time, group, ts
-                    ));
-
-                } catch (Exception e) {
-                    log.error("Parse error: ", e);
-                }
-            }
-        }
-
-        return results;
-    }
-
     private void sendSearchResults(Bot bot,
                                    AnyMessageEvent event,
                                    List<THSearchResult> results,
@@ -204,18 +119,13 @@ public class CommandTHSearch implements CommandEntrypoint {
         long now = System.currentTimeMillis();
 
         List<THSearchResult> filtered = results.stream()
-                .filter(r ->
-                        contains(r.getName(), keyword) ||
-                                contains(r.getGroupId(), keyword) ||
-                                contains(r.getArea(), keyword) ||
-                                contains(r.getTime(), keyword)
-                )
-                .filter(r ->
-                        "暂无".equals(r.getTime()) ||
-                                r.getTimestamp() > now ||
-                                historyMode
-                )
-                .sorted(Comparator.comparingLong(THSearchResult::getTimestamp))
+                .filter(r -> matches(r, keyword))
+                .filter(r -> ThonlyActivityClient.isPending(r.getTime())
+                        || r.getTimestamp() == null
+                        || r.getTimestamp() > now
+                        || historyMode)
+                .sorted(Comparator.comparingLong(r -> r.getTimestamp() == null
+                        ? Long.MAX_VALUE : r.getTimestamp()))
                 .toList();
 
         if (filtered.isEmpty()) {
@@ -230,28 +140,40 @@ public class CommandTHSearch implements CommandEntrypoint {
         List<String> messages = new ArrayList<>();
         messages.add(header);
         for (THSearchResult r : filtered) {
-            String sb = "名称: " + r.getName() + "\n" +
-                    "地区: " + r.getArea() + "\n" +
-                    "日期: " + r.getTime() + "\n" +
-                    "群号: " + r.getGroupId();
-            messages.add(sb);
+            StringBuilder sb = new StringBuilder();
+            appendLine(sb, "名称", r.getName());
+            appendLine(sb, "状态", r.getStatus());
+            appendLine(sb, "类型", r.getCategoryLabel());
+            appendLine(sb, "地区", r.getArea());
+            appendLine(sb, "日期", r.getTime());
+            appendLine(sb, "群号", r.getGroupId());
+            messages.add(sb.toString().trim());
         }
         List<Map<String, Object>> messageMerging = MsgTool.createForwardMsg(bot.getSelfId(), "蓬莱人形Bot", messages);
         bot.sendForwardMsg(event, messageMerging);
     }
 
-    @SuppressWarnings("deprecation")
-    private long parseTime(String time) {
-        try {
-            if (time == null || time.isEmpty()) return 0;
-            return new Date(time).getTime();
-        } catch (Exception e) {
-            return 0;
+    private static void appendLine(StringBuilder sb, String label, String value) {
+        if (value == null || value.isBlank()) {
+            return;
         }
+        sb.append(label).append(": ").append(value).append('\n');
+    }
+
+    private boolean matches(THSearchResult result, String keyword) {
+        return contains(result.getName(), keyword)
+                || contains(result.getGroupId(), keyword)
+                || contains(result.getArea(), keyword)
+                || contains(result.getTime(), keyword)
+                || contains(result.getStatus(), keyword)
+                || contains(result.getCategoryLabel(), keyword)
+                || contains(result.getCategory(), keyword);
     }
 
     private boolean contains(String text, String keyword) {
-        if (text == null || keyword == null) return false;
-        return text.toLowerCase().contains(keyword.toLowerCase());
+        if (text == null || keyword == null) {
+            return false;
+        }
+        return text.toLowerCase(Locale.ROOT).contains(keyword.toLowerCase(Locale.ROOT));
     }
 }

@@ -1,5 +1,7 @@
 package cc.thonly.horainingyoubot.command.internal;
 
+import cc.thonly.horainingyoubot.browser.MarkdownImageFactory;
+import cc.thonly.horainingyoubot.browser.MarkdownScene;
 import cc.thonly.horainingyoubot.command.Command;
 import cc.thonly.horainingyoubot.command.CommandEntrypoint;
 import cc.thonly.horainingyoubot.command.CommandNode;
@@ -15,8 +17,13 @@ import cc.thonly.horainingyoubot.service.EconomyService;
 import cc.thonly.horainingyoubot.service.ShopService;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
+import com.mikuac.shiro.common.utils.ArrayMsgUtils;
+import com.mikuac.shiro.core.Bot;
+import com.mikuac.shiro.dto.event.message.AnyMessageEvent;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,6 +34,7 @@ import java.util.List;
  * /购买 补签卡
  * </pre>
  */
+@Slf4j
 @Command
 public class CommandShop implements CommandEntrypoint {
 
@@ -45,6 +53,9 @@ public class CommandShop implements CommandEntrypoint {
     @Autowired
     DailyTaskService dailyTaskService;
 
+    @Autowired
+    MarkdownImageFactory markdownImageFactory;
+
     @Override
     public void registerCommand(Commands commands) {
         commands.registerCommand(
@@ -59,7 +70,7 @@ public class CommandShop implements CommandEntrypoint {
                             if (action == null || action.isBlank()
                                     || action.equalsIgnoreCase("列表")
                                     || action.equalsIgnoreCase("list")) {
-                                MsgTool.reply(bot, event, this.renderItems(user));
+                                this.replyItems(bot, event, user);
                                 return;
                             }
                             if (!action.equalsIgnoreCase("购买") && !action.equalsIgnoreCase("buy")) {
@@ -95,6 +106,55 @@ public class CommandShop implements CommandEntrypoint {
                             }
                         })
         );
+    }
+
+    private void replyItems(Bot bot, AnyMessageEvent event, User user) {
+        String fallback = this.renderItems(user);
+        try {
+            long discount = Math.round(this.shopService.discountRate(user) * 100);
+            List<String> markdown = new ArrayList<>();
+            markdown.add("## 商店");
+            markdown.add("");
+            markdown.add("| 商品 | 价格 | 说明 |");
+            markdown.add("|---|---:|---|");
+            for (ShopItem item : this.shopService.items()) {
+                double price = this.shopService.priceFor(user, item);
+                String priceText = EconomyService.formatAmount(price) + " 円";
+                if (discount > 0 && price < item.price()) {
+                    priceText += "（原价 " + EconomyService.formatAmount(item.price()) + "）";
+                }
+                StringBuilder description = new StringBuilder();
+                if (!item.description().isBlank()) {
+                    description.append(item.description());
+                }
+                ItemEffect effect = ItemEffect.byItemId(item.id());
+                if (effect != null) {
+                    if (!description.isEmpty()) {
+                        description.append("　");
+                    }
+                    description.append(effect.hint());
+                }
+                markdown.add("| " + item.name()
+                        + " | " + priceText
+                        + " | " + escapeCell(description.isEmpty() ? "—" : description.toString())
+                        + " |");
+            }
+            markdown.add("");
+            if (discount > 0) {
+                markdown.add("> 你的信仰等级折扣：" + discount + "%");
+                markdown.add("");
+            }
+            markdown.add("> 购买：/购买 <商品名>");
+            byte[] image = this.markdownImageFactory.render(MarkdownScene.SHOP.apply(markdown)).get();
+            MsgTool.reply(bot, event, ArrayMsgUtils.builder().img(image).build());
+        } catch (Exception e) {
+            log.warn("商店图片生成失败，回退文本", e);
+            MsgTool.reply(bot, event, fallback);
+        }
+    }
+
+    private static String escapeCell(String text) {
+        return text == null ? "" : text.replace("|", "\\|");
     }
 
     private String renderItems(User user) {

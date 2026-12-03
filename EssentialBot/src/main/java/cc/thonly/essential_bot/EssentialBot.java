@@ -13,7 +13,9 @@ import cc.thonly.horainingyoubot.event.internal.EventResult;
 import cc.thonly.horainingyoubot.service.DataManagerImpl;
 import cc.thonly.horainingyoubot.service.UserManagerImpl;
 import cc.thonly.horainingyoubot.util.MsgTool;
-import cc.thonly.horainingyoubot.util.TxtConfig;
+import cc.thonly.horainingyoubot.data.TextListCategory;
+import cc.thonly.horainingyoubot.service.LegacyTextListMigrator;
+import cc.thonly.horainingyoubot.service.TextListService;
 import com.mikuac.shiro.core.Bot;
 import com.mikuac.shiro.dto.action.common.ActionData;
 import com.mikuac.shiro.dto.action.response.MsgResp;
@@ -53,12 +55,20 @@ public class EssentialBot implements BotPlugin {
     @Autowired
     CommandIdiom commandIdiom;
 
-    final Path requestBlackListPath = Path.of("./data/request_blacklist_keyword.txt");
+    @Autowired
+    TextListService textListService;
+
+    @Autowired
+    LegacyTextListMigrator legacyTextListMigrator;
+
+    // 旧版 txt 仅用于首次启动迁移，迁移后会被改名为 *.migrated
+    final Path legacyRequestBlackListPath = Path.of("./data/request_blacklist_keyword.txt");
 
     @Override
     public void onLoad(PluginContext context) {
         this.context = context;
-        TxtConfig.createIfNoExist(this.requestBlackListPath);
+        this.legacyTextListMigrator.migrate(this.legacyRequestBlackListPath,
+                TextListCategory.REQUEST_BLACKLIST_KEYWORD);
         this.registerCommands(context);
         this.registerEvents();
     }
@@ -105,18 +115,18 @@ public class EssentialBot implements BotPlugin {
                 return EventResult.PASS;
             }
             comment = comment.trim();
-            final boolean[] contains = {false};
-            String finalComment = comment;
-            TxtConfig.read(this.requestBlackListPath, line -> {
+            boolean contains = false;
+            for (String line : this.textListService.values(TextListCategory.REQUEST_BLACKLIST_KEYWORD)) {
                 line = line.trim();
-                if (line.isEmpty() || finalComment.isEmpty()) {
-                    return;
+                if (line.isEmpty() || comment.isEmpty()) {
+                    continue;
                 }
-                if (finalComment.contains(line) || line.contains(finalComment)) {
-                    contains[0] = true;
+                if (comment.contains(line) || line.contains(comment)) {
+                    contains = true;
+                    break;
                 }
-            });
-            if (contains[0]) {
+            }
+            if (contains) {
                 bot.setGroupAddRequest(event.getFlag(), event.getSubType(), false, "自动处理");
                 return EventResult.PASS;
             }

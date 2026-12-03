@@ -11,11 +11,15 @@ import lombok.ToString;
 @Getter
 @ToString
 public class THSearchResult {
+    String id;
     String status;
     String name;
     String area;
     String time;
     @JsonProperty("group_id")
     String groupId;
+    String category;
+    String categoryLabel;
+    Integer year;
     Long timestamp;
 }
